@@ -27,6 +27,7 @@ from .governance import (
     approve_node,
     publish_node,
     reject_node,
+    reset_review_after_edit,
     submit_node,
     unpublish_node,
     visible_python_files,
@@ -374,10 +375,9 @@ class PythonFileCodeManagementView(APIView):
                 python_file = PythonFile.objects.select_for_update().get(
                     pk=python_file.pk
                 )
+                current = file_service.read_current_content(python_file)
                 base_hash = data.get("base_hash")
-                if base_hash and base_hash != _content_hash(
-                    file_service.read_current_content(python_file)
-                ):
+                if base_hash and base_hash != _content_hash(current):
                     return JsonResponse(
                         {
                             "error": "The file was changed elsewhere (for example "
@@ -389,6 +389,8 @@ class PythonFileCodeManagementView(APIView):
 
                 # Update the file contents and reparse
                 python_file = file_service.update_file_content(python_file, code)
+                if code != current:
+                    reset_review_after_edit(python_file, request.user)
 
             logger.info(f"Saved code for file {filename}")
             return JsonResponse(
@@ -401,6 +403,8 @@ class PythonFileCodeManagementView(APIView):
                     "content_hash": _content_hash(code),
                     "is_analyzed": python_file.is_analyzed,
                     "analysis_error": python_file.analysis_error,
+                    "review_status": python_file.review_status,
+                    "node_status": python_file.status,
                 }
             )
 

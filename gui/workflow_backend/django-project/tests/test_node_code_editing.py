@@ -177,6 +177,58 @@ def test_put_forbidden_for_someone_elses_node(
     assert res.status_code == 403
 
 
+@pytest.mark.parametrize(
+    "status, expected_status",
+    [
+        # An open node stays open, now labelled unreviewed.
+        (PythonFile.Status.PUBLIC, PythonFile.Status.PUBLIC),
+        # A closed, approved node goes back to private.
+        (PythonFile.Status.APPROVED, PythonFile.Status.PRIVATE),
+    ],
+)
+def test_editing_a_reviewed_node_resets_its_review(
+    auth_client, user_alice, nodes_dir, status, expected_status
+):
+    old = _source()
+    node = _create(user_alice, old)
+    node.status = status
+    node.review_status = PythonFile.ReviewStatus.REVIEWED
+    node.save()
+
+    res = auth_client(user_alice).put(
+        code_url(node.id),
+        {"code": _source(params={"rate": 1}), "base_hash": _hash(old)},
+        format="json",
+    )
+    assert res.status_code == 200, res.content
+    assert res.json()["review_status"] == PythonFile.ReviewStatus.UNREVIEWED
+    node.refresh_from_db()
+    assert node.review_status == PythonFile.ReviewStatus.UNREVIEWED
+    assert node.status == expected_status
+    log = node.audit_logs.get(action="edited")
+    assert (log.actor, log.from_status, log.to_status) == (
+        user_alice,
+        status,
+        expected_status,
+    )
+
+
+def test_saving_unchanged_code_keeps_the_review(auth_client, user_alice, nodes_dir):
+    code = _source()
+    node = _create(user_alice, code)
+    node.status = PythonFile.Status.PUBLIC
+    node.review_status = PythonFile.ReviewStatus.REVIEWED
+    node.save()
+
+    res = auth_client(user_alice).put(
+        code_url(node.id), {"code": code, "base_hash": _hash(code)}, format="json"
+    )
+    assert res.status_code == 200, res.content
+    node.refresh_from_db()
+    assert node.review_status == PythonFile.ReviewStatus.REVIEWED
+    assert not node.audit_logs.filter(action="edited").exists()
+
+
 def test_fork_creates_private_copy_with_matching_class_and_file(
     auth_client, user_alice, user_bob, nodes_dir
 ):
@@ -202,6 +254,7 @@ def test_fork_creates_private_copy_with_matching_class_and_file(
     copied = PythonFile.objects.get(pk=body["file_id"])
     assert copied.uploaded_by == user_bob
     assert copied.status == PythonFile.Status.PRIVATE
+    assert copied.review_status == PythonFile.ReviewStatus.UNREVIEWED
     assert list(copied.node_classes) == ["EditProbeNodeBob"]
     assert (
         copied.node_classes["EditProbeNodeBob"]["parameters"]["rate"]["default_value"]
