@@ -7,21 +7,27 @@ import {
   Flex,
   Text,
   HStack,
+  VStack,
   Image,
   Spinner,
   useDisclosure,
   useToast,
   IconButton,
-  Tooltip, Icon } from "@chakra-ui/react";
+  Button,
+  Tooltip, Icon,
+  useColorMode } from "@chakra-ui/react";
 import { EditIcon, DeleteIcon, ChevronDownIcon, ChevronUpIcon } from "@chakra-ui/icons";
 import { FiCode, FiEdit3, FiEye, FiImage } from "react-icons/fi";
 import { useTabContext } from '../../../components/tabs/TabManager';
 import { openJupyterTree } from '../../../api/jupyterTenant';
+import { projectFolderTreePath } from '../projectFolderPath';
 import { generateHandleId } from '@/utils/handleId';
+import { nodeClassName } from '../nodeClassName';
 import { useRunStore, NodeFigure } from '../../../stores/runStore';
 import { useFlowStore } from '../../../stores/flowStore';
 import { isOptimizationNode, studyObjectives } from '../utils/studyAddress';
 import NodeFiguresModal from './nodeFiguresModal';
+import { readableSurface } from '../readableSurface';
 
 interface NodeCallbacks {
   onJupyter?: (nodeId: string) => void;
@@ -81,10 +87,14 @@ export const CalculationNode = ({
   data, 
   isConnectable, 
   selected,
+  projectTenant,
   ...callbacks 
-}: NodeProps<Node<CalculationNodeData>> & NodeCallbacks) => {
+}: NodeProps<Node<CalculationNodeData>> & NodeCallbacks & { projectTenant?: string }) => {
   const schema = data.schema || { inputs: {}, outputs: {}, parameters: {} };
+  const nodeIsDisabled = data.disabled === true;
   const toast = useToast();
+  const { colorMode } = useColorMode();
+  const surface = readableSurface(colorMode === "dark" ? "dark" : "light");
 
   //console.log("This is the schema data", schema);
   //console.log("Node data timestamp:", data.__timestamp || 'no timestamp');
@@ -155,7 +165,8 @@ export const CalculationNode = ({
       // A project copy of the class is what this project runs
       const jupyterUrl = await openJupyterTree(
         data.projectNodePath ??
-        "codes/nodes/"+category.replace('/','').toLowerCase()+"/"+filename
+          "codes/nodes/"+category.replace('/','').toLowerCase()+"/"+filename,
+        projectTenant,
       );
       
       let projectId = localStorage.getItem('projectId');
@@ -164,6 +175,32 @@ export const CalculationNode = ({
     } catch (err) {
       toast({
         title: "Could not open Jupyter",
+        description: err instanceof Error ? err.message : "Failed to resolve the Jupyter URL",
+        status: "error",
+        duration: 4000,
+        isClosable: true,
+      });
+    }
+  };
+
+  const openProjectFolder = async () => {
+    const projectId = localStorage.getItem('projectId') || '';
+    if (!projectId) {
+      toast({
+        title: "No Project Selected",
+        description: "Please select a project first",
+        status: "warning",
+        duration: 2000,
+        isClosable: true,
+      });
+      return;
+    }
+    try {
+      const jupyterUrl = await openJupyterTree(projectFolderTreePath(projectId), projectTenant);
+      addJupyterTab(projectId, "Project folder", jupyterUrl);
+    } catch (err) {
+      toast({
+        title: "Could not open the project folder",
         description: err instanceof Error ? err.message : "Failed to resolve the Jupyter URL",
         status: "error",
         duration: 4000,
@@ -242,9 +279,10 @@ export const CalculationNode = ({
 
   return (
     <Box
-      bg="white"
+      bg={surface.cardBg}
+      color={surface.text}
       border="2px solid"
-      borderColor={selected ? "purple.500" : "#e2e8f0"}
+      borderColor={selected ? "purple.500" : surface.border}
       borderRadius="lg"
       minWidth="200px"
       maxWidth="280px"
@@ -253,6 +291,7 @@ export const CalculationNode = ({
       position="relative"
       transition="all 0.2s"
       role="group"
+      opacity={nodeIsDisabled ? 0.45 : 1}
     >
       {/* header */}
       <Box 
@@ -267,9 +306,21 @@ export const CalculationNode = ({
       >
         {/* Node name (center) */}
         <HStack justify="space-between" align="center">
-          <Text fontSize="sm" fontWeight="bold" flex="1" minW={0} wordBreak="break-word" textAlign="center">
-            {data.instanceName || data.label || data.file_name || data.nodeType || 'Unnamed Node'}
-          </Text>
+          <VStack spacing={0} align="stretch" flex="1" minW={0}>
+            <Text fontSize="sm" fontWeight="bold" textAlign="center" wordBreak="break-word">
+              {data.instanceName || data.label || data.file_name || data.nodeType || 'Unnamed Node'}
+            </Text>
+            {nodeClassName(data) && (
+              <Text fontSize="10px" fontWeight="normal" textAlign="center" opacity={0.9}>
+                {nodeClassName(data)}
+              </Text>
+            )}
+            {nodeIsDisabled && (
+              <Text fontSize="10px" fontWeight="normal" textAlign="center">
+                Disabled
+              </Text>
+            )}
+          </VStack>
           {isExecuting && <Spinner size="xs" speed="0.8s" />}
         </HStack>
         {/* Badges on their own row, wrapping so they stay inside the node */}
@@ -352,6 +403,25 @@ export const CalculationNode = ({
               boxShadow="sm"
             />
           </Tooltip>
+          <Tooltip label="Back to this project's folder" hasArrow>
+            <IconButton
+              aria-label="Back to project folder"
+              size="xs"
+              variant="solid"
+              bg="purple.400"
+              color="white"
+              icon={<Icon as={FiCode} boxSize={2.5} />}
+              onClick={(e) => {
+                e.stopPropagation();
+                void openProjectFolder();
+              }}
+              _hover={{ bg: "purple.500", transform: "scale(1.1)" }}
+              minW="18px"
+              h="18px"
+              borderRadius="sm"
+              boxShadow="sm"
+            />
+          </Tooltip>
           {isBrainViewerNode() && (
             <Tooltip label="Open Brain Viewer" hasArrow>
               <IconButton
@@ -391,6 +461,29 @@ export const CalculationNode = ({
               borderRadius="sm"
               boxShadow="sm"
             />
+          </Tooltip>
+          <Tooltip label={nodeIsDisabled ? "Enable node" : "Disable node"} hasArrow>
+            <Button
+              aria-label={nodeIsDisabled ? "Enable node" : "Disable node"}
+              size="xs"
+              variant="solid"
+              bg={nodeIsDisabled ? "green.400" : "gray.500"}
+              color="white"
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                callbacks.onNodeUpdate?.(id, { disabled: !data.disabled });
+              }}
+              _hover={{ bg: nodeIsDisabled ? "green.500" : "gray.600" }}
+              h="18px"
+              minW="18px"
+              px={1}
+              fontSize="9px"
+              borderRadius="sm"
+              boxShadow="sm"
+            >
+              {nodeIsDisabled ? "Enable" : "Disable"}
+            </Button>
           </Tooltip>
           <Tooltip label="Delete Node" hasArrow>
             <IconButton

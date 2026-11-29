@@ -168,6 +168,19 @@ def _strip_study(nodes: list[dict]) -> str | None:
     return STUDY_NOTE.format(ids=", ".join(stripped)) if stripped else None
 
 
+def _seg(value: Any) -> str:
+    """Encode an identifier as exactly one URL path segment.
+
+    A ``/`` is percent-encoded and a ``.``/``..`` segment (which httpx would
+    resolve) is rejected, so e.g. ``node_id="../../<other>/nodes/x"`` cannot
+    step out of the ``workflow_id`` the caller was pinned to.
+    """
+    text = str(value)
+    if text in ("", ".", ".."):
+        raise ValueError(f"Invalid identifier: {text!r}")
+    return quote(text, safe="")
+
+
 mcp = FastMCP("workflow")
 
 
@@ -220,7 +233,7 @@ async def get_project(workflow_id: str) -> dict[str, Any]:
     Returns the full project object including id, name, description,
     workflow_context, owner, timestamps, nodes_count, and edges_count.
     """
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/"
     data = await _make_get_request(url)
     if data is None:
         return {"status": "error", "error": f"Failed to fetch project {workflow_id}"}
@@ -237,7 +250,7 @@ async def update_project(workflow_id: str, payload: dict) -> dict[str, Any]:
 
     Returns the updated project object.
     """
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/"
     data = await _make_put_request(url, payload)
     if data is None:
         return {"status": "error", "error": f"Failed to update project {workflow_id}"}
@@ -257,7 +270,7 @@ async def get_flow(workflow_id: str) -> dict[str, Any]:
     Args:
         workflow_id: UUID of the workflow whose flow to fetch.
     """
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/flow/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/flow/"
     data = await _make_get_request(url)
     if data is None:
         return {"status": "error", "error": f"Failed to fetch flow for {workflow_id}"}
@@ -288,7 +301,7 @@ async def update_flow(workflow_id: str, flow_payload: dict) -> dict[str, Any]:
     set_study_objective / remove_study_objective.
     """
     note = _strip_study(list((flow_payload or {}).get("nodes") or []))
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/flow/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/flow/"
     data = await _make_put_request(url, flow_payload)
     if data is None:
         return {"status": "error", "error": f"Failed to update flow for {workflow_id}"}
@@ -317,7 +330,7 @@ async def list_nodes(workflow_id: str) -> dict[str, Any]:
     Args:
         workflow_id: UUID of the workflow.
     """
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/nodes/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/nodes/"
     data = await _make_get_request(url)
     if data is None:
         return {"status": "error", "error": f"Failed to list nodes for {workflow_id}"}
@@ -428,7 +441,7 @@ async def add_node(
     }
 
     # 7. Create the node via API
-    create_url = f"{DJANGO_API_URL}/workflow/{workflow_id}/nodes/"
+    create_url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/nodes/"
     data = await _make_post_request(create_url, payload)
     if data is None:
         return {"status": "error", "error": f"Failed to create node '{node_name}' for workflow {workflow_id}"}
@@ -450,7 +463,7 @@ async def get_node(workflow_id: str, node_id: str) -> dict[str, Any]:
         workflow_id: UUID of the workflow.
         node_id: String ID of the node (React Flow node ID).
     """
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/nodes/{node_id}/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/nodes/{_seg(node_id)}/"
     data = await _make_get_request(url)
     if data is None:
         return {"status": "error", "error": f"Failed to fetch node {node_id} for {workflow_id}"}
@@ -480,7 +493,7 @@ async def update_node(workflow_id: str, node_id: str, payload: dict) -> dict[str
     Returns the updated node object.
     """
     note = _strip_study([{"id": node_id, "data": (payload or {}).get("data")}])
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/nodes/{node_id}/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/nodes/{_seg(node_id)}/"
     data = await _make_put_request(url, payload)
     if data is None:
         return {"status": "error", "error": f"Failed to update node {node_id} for {workflow_id}"}
@@ -500,7 +513,7 @@ async def delete_node(workflow_id: str, node_id: str) -> dict[str, Any]:
         workflow_id: UUID of the workflow.
         node_id: String ID of the node to delete.
     """
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/nodes/{node_id}/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/nodes/{_seg(node_id)}/"
     data = await _make_delete_request(url)
     if data is None:
         return {"status": "error", "error": f"Failed to delete node {node_id} for {workflow_id}"}
@@ -525,7 +538,7 @@ async def list_edges(workflow_id: str) -> dict[str, Any]:
     Args:
         workflow_id: UUID of the workflow.
     """
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/edges/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/edges/"
     data = await _make_get_request(url)
     if data is None:
         return {"status": "error", "error": f"Failed to list edges for {workflow_id}"}
@@ -564,8 +577,8 @@ async def add_edge(
     HANDLE_SEPARATOR = "::"
 
     # 1. Fetch both nodes
-    src_url = f"{DJANGO_API_URL}/workflow/{workflow_id}/nodes/{source_node_id}/"
-    tgt_url = f"{DJANGO_API_URL}/workflow/{workflow_id}/nodes/{target_node_id}/"
+    src_url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/nodes/{_seg(source_node_id)}/"
+    tgt_url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/nodes/{_seg(target_node_id)}/"
     source_node = await _make_get_request(src_url)
     target_node = await _make_get_request(tgt_url)
 
@@ -641,7 +654,7 @@ async def add_edge(
         "sourceHandle": source_handle,
         "targetHandle": target_handle,
     }
-    create_url = f"{DJANGO_API_URL}/workflow/{workflow_id}/edges/"
+    create_url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/edges/"
     data = await _make_post_request(create_url, payload)
     if data is None:
         return {"status": "error", "error": f"Failed to create edge from '{source_node_id}' to '{target_node_id}'"}
@@ -658,7 +671,7 @@ async def delete_edge(workflow_id: str, edge_id: str) -> dict[str, Any]:
         workflow_id: UUID of the workflow.
         edge_id: String ID of the edge to delete.
     """
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/edges/{edge_id}/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/edges/{_seg(edge_id)}/"
     data = await _make_delete_request(url)
     if data is None:
         return {"status": "error", "error": f"Failed to delete edge {edge_id} for {workflow_id}"}
@@ -708,7 +721,7 @@ async def update_node_parameter(workflow_id: str, node_id: str, parameter_key: s
                 "measures an OUTPUT port; use set_study_objective(node_id, port, ...)."
             ),
         }
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/nodes/{node_id}/parameters/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/nodes/{_seg(node_id)}/parameters/"
     payload = {
         "parameter_key": parameter_key,
         "parameter_value": parameter_value,
@@ -766,7 +779,7 @@ async def set_study_objective(
     Returns the stored objective and the full objectives list, or an error whose text
     explains what to fix (e.g. the valid output ports of the node).
     """
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/study/objectives/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/study/objectives/"
     payload = {
         "node_id": node_id,
         "port": port,
@@ -795,7 +808,7 @@ async def remove_study_objective(workflow_id: str, name: str) -> dict[str, Any]:
         workflow_id: UUID of the workflow.
         name: The objective's name.
     """
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/study/objectives/{quote(name, safe='')}/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/study/objectives/{_seg(name)}/"
     data, error = await _make_request_with_detail("DELETE", url)
     if data is None:
         return {"status": "error", "error": error}
@@ -818,7 +831,7 @@ async def update_node_instance_name(
 
     Returns a dict with status, message, node_id, workflow_id, and updated_instance_name.
     """
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/nodes/{node_id}/instance_name/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/nodes/{_seg(node_id)}/instance_name/"
     payload = {"instance_name": instance_name}
     data = await _make_put_request(url, payload)
     if data is None:
@@ -847,7 +860,7 @@ async def generate_code_batch(workflow_id: str, nodes: list[Any], edges: list[An
     Returns a dict with status, message, workflow_id, nodes_processed, edges_processed,
     code_status, and files (with python_file, notebook_file paths and existence flags).
     """
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/generate-code/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/generate-code/"
     payload = {"nodes": nodes, "edges": edges}
     data = await _make_post_request(url, payload)
     if data is None:
@@ -1121,12 +1134,14 @@ async def get_workflow_facts(workflow_id: str) -> dict[str, Any]:
     """Collect all facts about a workflow needed to write a scientific report.
 
     Fetches and consolidates:
-    - Project metadata (name, description)
+    - Project metadata (name, description, and any DOI, data source, license,
+      funding, reference, contributors, or links that were recorded)
+    - Files in the project folder (project_files), which also include
+      generated code, notebooks, and reports, and simulation result files,
+      including array keys and shapes for .npz files
     - All nodes with their current parameter values (use default_value as the
       authoritative current value; ignore the legacy "value" field if present)
     - All edges (connections between nodes)
-    - Simulation result files from the project's results/ folder, including
-      array keys and shapes for .npz files
 
     Use this tool before writing a Methods section or simulation report.
     Pass the returned data to the language model with a prompt like:
@@ -1135,55 +1150,80 @@ async def get_workflow_facts(workflow_id: str) -> dict[str, Any]:
     Args:
         workflow_id: UUID of the workflow project.
 
-    Returns a dict with: project, nodes (list with instance_name, class,
-    category, parameters as {key: default_value}), edges, and results
-    (list of {filename, size_bytes, arrays}).
+    Returns a dict with: project (including attribution fields, empty when
+    absent), project_files, nodes, edges, and results (list of {filename,
+    size_bytes, arrays}).
     """
-    project_data = await _make_get_request(f"{DJANGO_API_URL}/workflow/{workflow_id}/")
-    nodes_data = await _make_get_request(f"{DJANGO_API_URL}/workflow/{workflow_id}/nodes/")
-    edges_data = await _make_get_request(f"{DJANGO_API_URL}/workflow/{workflow_id}/edges/")
-    results_data = await _make_get_request(f"{DJANGO_API_URL}/workflow/{workflow_id}/results/")
-    code_data = await _make_get_request(f"{DJANGO_API_URL}/workflow/{workflow_id}/code/")
+    project_data = await _make_get_request(f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/")
+    nodes_data = await _make_get_request(f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/nodes/")
+    edges_data = await _make_get_request(f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/edges/")
+    results_data = await _make_get_request(f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/results/")
+    code_data = await _make_get_request(f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/code/")
+    files_data = await _make_get_request(f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/files/")
 
     if project_data is None:
         return {"status": "error", "error": f"Project {workflow_id} not found"}
 
-    # Simplify node list: extract only instance name, class, category, and parameter default_values
+    def credit(value: Any) -> str:
+        if value is None:
+            return ""
+        return str(value)
+
     simplified_nodes = []
-    for node in (nodes_data or []):
+    for node in nodes_data or []:
         data = node.get("data", {})
         schema = data.get("schema", {})
         params = schema.get("parameters", {})
-        simplified_params = {k: v.get("default_value") for k, v in params.items() if isinstance(v, dict)}
-        simplified_nodes.append({
-            "instance_name": data.get("instanceName", node.get("id")),
-            "class": data.get("label", ""),
-            "category": data.get("nodeType", ""),
-            "parameters": simplified_params,
-        })
+        simplified_params = {
+            key: value.get("default_value")
+            for key, value in params.items()
+            if isinstance(value, dict)
+        }
+        simplified_nodes.append(
+            {
+                "instance_name": data.get("instanceName", node.get("id")),
+                "class": data.get("label", ""),
+                "category": data.get("nodeType", ""),
+                "parameters": simplified_params,
+            }
+        )
 
-    # Simplify edges: instance names instead of raw IDs
-    id_to_name = {n.get("id"): n.get("data", {}).get("instanceName", n.get("id")) for n in (nodes_data or [])}
+    id_to_name = {
+        node.get("id"): node.get("data", {}).get("instanceName", node.get("id"))
+        for node in (nodes_data or [])
+    }
     simplified_edges = []
-    for edge in (edges_data or []):
-        simplified_edges.append({
-            "from": id_to_name.get(edge.get("source_node"), edge.get("source_node")),
-            "to": id_to_name.get(edge.get("target_node"), edge.get("target_node")),
-            "from_port": edge.get("source_handle", "").split("::")[1] if "::" in (edge.get("source_handle") or "") else edge.get("source_handle"),
-            "to_port": edge.get("target_handle", "").split("::")[1] if "::" in (edge.get("target_handle") or "") else edge.get("target_handle"),
-        })
+    for edge in edges_data or []:
+        source_handle = edge.get("source_handle") or ""
+        target_handle = edge.get("target_handle") or ""
+        simplified_edges.append(
+            {
+                "from": id_to_name.get(edge.get("source_node"), edge.get("source_node")),
+                "to": id_to_name.get(edge.get("target_node"), edge.get("target_node")),
+                "from_port": source_handle.split("::")[1] if "::" in source_handle else source_handle,
+                "to_port": target_handle.split("::")[1] if "::" in target_handle else target_handle,
+            }
+        )
 
     return {
         "status": "success",
         "project": {
             "name": project_data.get("name"),
             "description": project_data.get("description"),
+            "doi": credit(project_data.get("doi")),
+            "data_source": credit(project_data.get("data_source")),
+            "license": credit(project_data.get("license")),
+            "funding": credit(project_data.get("funding")),
+            "reference": credit(project_data.get("reference")),
+            "contributors": project_data.get("contributors") or [],
+            "links": project_data.get("links") or [],
         },
+        "project_files": (files_data or {}).get("files") or [],
         "nodes": simplified_nodes,
         "edges": simplified_edges,
-        "results": (results_data or {}).get("results", []),
+        "results": (results_data or {}).get("results") or [],
         "generated_code": (code_data or {}).get("code"),
-        "notebook_outputs": (code_data or {}).get("notebook_outputs", []),
+        "notebook_outputs": (code_data or {}).get("notebook_outputs") or [],
     }
 
 
@@ -1205,13 +1245,13 @@ async def save_report(workflow_id: str, report_text: str, filename: str = "repor
     """
     # Use project name as filename if not overridden
     if filename == "report.md":
-        project_data = await _make_get_request(f"{DJANGO_API_URL}/workflow/{workflow_id}/")
+        project_data = await _make_get_request(f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/")
         if project_data:
             project_name = project_data.get("name", "report").replace(" ", "_")
             filename = f"{project_name}.md"
 
     watermark = "*Generated by NeuroWorkflow — Brain/MINDS 2.0 (draft)*\n\n---\n\n"
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/report/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/report/"
     payload = {"report_text": watermark + report_text, "filename": filename}
     data = await _make_post_request(url, payload)
     if data is None:
@@ -1340,7 +1380,7 @@ async def catalog_datasets(
 
 
 async def _viewer_chat_call(workflow_id: str, tool: str, args: dict, data_path: str | None) -> Any:
-    url = f"{DJANGO_API_URL}/workflow/{workflow_id}/viewer-chat/"
+    url = f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/viewer-chat/"
     payload = {"tool": tool, "args": args, "data_path": data_path}
     data = await _make_post_request(url, payload)
     if data is None:
