@@ -74,6 +74,11 @@ def test_facts_keep_a_doi_a_file_and_result_shapes():
                 "reference": "",
                 "contributors": [],
                 "links": [],
+                "workflow_context": {
+                    "simulation_io": {
+                        "records": [{"path": "connectivity.npz", "source": "Allen Institute"}]
+                    }
+                },
             },
             "files": {"files": [{"filename": "connectivity.npz", "size_bytes": 12}]},
             "nodes": [],
@@ -94,7 +99,7 @@ def test_facts_keep_a_doi_a_file_and_result_shapes():
     assert facts["project_files"][0]["filename"] == "connectivity.npz"
     assert "inputs" not in facts
     assert facts["results"][0]["arrays"][0]["shape"] == [1000, 2]
-    assert "simulation_io" not in facts
+    assert facts["simulation_io"]["records"][0]["source"] == "Allen Institute"
 
 
 def test_a_missing_doi_stays_empty():
@@ -111,6 +116,7 @@ def test_a_missing_doi_stays_empty():
     assert facts["project"]["doi"] == ""
     assert facts["project_files"] == []
     assert facts["results"] == []
+    assert facts["simulation_io"] == {}
 
 
 def test_methods_instructions_are_in_the_prompt_and_the_button():

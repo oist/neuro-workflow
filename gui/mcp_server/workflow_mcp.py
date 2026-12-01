@@ -1142,6 +1142,8 @@ async def get_workflow_facts(workflow_id: str) -> dict[str, Any]:
     - All nodes with their current parameter values (use default_value as the
       authoritative current value; ignore the legacy "value" field if present)
     - All edges (connections between nodes)
+    - The source, owner, paper, and acknowledgment saved for each file
+      (simulation_io)
 
     Use this tool before writing a Methods section or simulation report.
     Pass the returned data to the language model with a prompt like:
@@ -1151,8 +1153,8 @@ async def get_workflow_facts(workflow_id: str) -> dict[str, Any]:
         workflow_id: UUID of the workflow project.
 
     Returns a dict with: project (including attribution fields, empty when
-    absent), project_files, nodes, edges, and results (list of {filename,
-    size_bytes, arrays}).
+    absent), project_files, nodes, edges, results (list of {filename,
+    size_bytes, arrays}), and simulation_io (empty when nothing was saved).
     """
     project_data = await _make_get_request(f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/")
     nodes_data = await _make_get_request(f"{DJANGO_API_URL}/workflow/{_seg(workflow_id)}/nodes/")
@@ -1222,6 +1224,7 @@ async def get_workflow_facts(workflow_id: str) -> dict[str, Any]:
         "nodes": simplified_nodes,
         "edges": simplified_edges,
         "results": (results_data or {}).get("results") or [],
+        "simulation_io": (project_data.get("workflow_context") or {}).get("simulation_io") or {},
         "generated_code": (code_data or {}).get("code"),
         "notebook_outputs": (code_data or {}).get("notebook_outputs") or [],
     }
