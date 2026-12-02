@@ -45,6 +45,8 @@ def test_archive_zips_this_project_and_skips_the_rest(
     (root / "workflow.py").write_text("print('ok')\n", encoding="utf-8")
     (root / "data").mkdir()
     (root / "data" / "notes.txt").write_text("notes", encoding="utf-8")
+    (root / ".env").write_text("SECRET_ROOT=hidden\n", encoding="utf-8")
+    (root / "data" / ".env").write_text("SECRET_NESTED=hidden\n", encoding="utf-8")
 
     checkpoint = root / ".ipynb_checkpoints"
     checkpoint.mkdir()
@@ -73,6 +75,10 @@ def test_archive_zips_this_project_and_skips_the_rest(
     assert 'filename="Demo_Project.zip"' in response["Content-Disposition"]
     payload, entries = _zip_entries(response)
     assert set(entries) == {"workflow.py", "data/notes.txt", "pkg/real.py"}
+    assert ".env" not in entries
+    assert "data/.env" not in entries
+    assert b"SECRET_ROOT" not in payload
+    assert b"SECRET_NESTED" not in payload
     assert b"OUTSIDE-SECRET" not in payload
     assert b"HIDDEN-DIR" not in payload
     assert b"checkpoint" not in payload

@@ -51,7 +51,10 @@ class ProjectArchiveView(APIView):
                 for path in sorted(root.rglob("*")):
                     if path.is_symlink() or not path.is_file():
                         continue
-                    if _SKIP_PARTS.intersection(path.parts):
+                    relative_parts = path.relative_to(root).parts
+                    if any(part.startswith(".") for part in relative_parts):
+                        continue
+                    if _SKIP_PARTS.intersection(relative_parts):
                         continue
                     archive.write(path, arcname=path.relative_to(root).as_posix())
         except Exception:
