@@ -188,6 +188,26 @@ def unpublish_node(python_file, user):
     return python_file
 
 
+def reset_review_after_edit(python_file, user):
+    """Changed code is no longer the code a reviewer approved or is looking at."""
+    if python_file.review_status == PythonFile.ReviewStatus.UNREVIEWED:
+        return python_file
+    previous = python_file.status
+    _set_review_status(
+        python_file, PythonFile.ReviewStatus.UNREVIEWED, keep_public=False
+    )
+    python_file.save(update_fields=["review_status", "status", "updated_at"])
+    log_node_event(
+        python_file,
+        actor=user,
+        action="edited",
+        from_status=previous,
+        to_status=python_file.status,
+        comment="Code changed; review reset to unreviewed.",
+    )
+    return python_file
+
+
 def reject_node(python_file, user, *, comment: str = ""):
     if not is_node_reviewer(user):
         raise PermissionDenied("Node reviewers only.")

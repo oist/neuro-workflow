@@ -4,6 +4,7 @@ import { CalculationNodeData, ParameterField } from "../type";
 import {
   Badge,
   Box,
+  Flex,
   Text,
   HStack,
   VStack,
@@ -16,7 +17,7 @@ import {
   Tooltip, Icon,
   useColorMode } from "@chakra-ui/react";
 import { EditIcon, DeleteIcon, ChevronDownIcon, ChevronUpIcon } from "@chakra-ui/icons";
-import { FiCode, FiEye, FiImage } from "react-icons/fi";
+import { FiCode, FiEdit3, FiEye, FiImage } from "react-icons/fi";
 import { useTabContext } from '../../../components/tabs/TabManager';
 import { openJupyterTree } from '../../../api/jupyterTenant';
 import { projectFolderTreePath } from '../projectFolderPath';
@@ -86,8 +87,9 @@ export const CalculationNode = ({
   data, 
   isConnectable, 
   selected,
+  projectTenant,
   ...callbacks 
-}: NodeProps<Node<CalculationNodeData>> & NodeCallbacks) => {
+}: NodeProps<Node<CalculationNodeData>> & NodeCallbacks & { projectTenant?: string }) => {
   const schema = data.schema || { inputs: {}, outputs: {}, parameters: {} };
   const nodeIsDisabled = data.disabled === true;
   const toast = useToast();
@@ -149,6 +151,7 @@ export const CalculationNode = ({
     );
     return `${explored}/${studyObjectives(self).length}`;
   });
+  const hasBadges = !!data.projectNodePath || isTuned || isTarget || !!studySize;
   const [isFiguresExpand, setIsFiguresExpand] = useState<boolean>(true);
   const { isOpen: isFiguresOpen, onOpen: onFiguresOpen, onClose: onFiguresClose } = useDisclosure();
 
@@ -159,8 +162,11 @@ export const CalculationNode = ({
   // Open Jupyter in a new tab
   const OpenJupyter = async (filename : string, category : string) => {
     try {
+      // A project copy of the class is what this project runs
       const jupyterUrl = await openJupyterTree(
-        "codes/nodes/"+category.replace('/','').toLowerCase()+"/"+filename
+        data.projectNodePath ??
+          "codes/nodes/"+category.replace('/','').toLowerCase()+"/"+filename,
+        projectTenant,
       );
       
       let projectId = localStorage.getItem('projectId');
@@ -190,7 +196,7 @@ export const CalculationNode = ({
       return;
     }
     try {
-      const jupyterUrl = await openJupyterTree(projectFolderTreePath(projectId));
+      const jupyterUrl = await openJupyterTree(projectFolderTreePath(projectId), projectTenant);
       addJupyterTab(projectId, "Project folder", jupyterUrl);
     } catch (err) {
       toast({
@@ -300,8 +306,8 @@ export const CalculationNode = ({
       >
         {/* Node name (center) */}
         <HStack justify="space-between" align="center">
-          <VStack spacing={0} align="stretch" flex="1">
-            <Text fontSize="sm" fontWeight="bold" textAlign="center">
+          <VStack spacing={0} align="stretch" flex="1" minW={0}>
+            <Text fontSize="sm" fontWeight="bold" textAlign="center" wordBreak="break-word">
               {data.instanceName || data.label || data.file_name || data.nodeType || 'Unnamed Node'}
             </Text>
             {nodeClassName(data) && (
@@ -315,23 +321,33 @@ export const CalculationNode = ({
               </Text>
             )}
           </VStack>
-          {isTuned && (
-            <Tooltip label="A parameter of this node is explored by the optimization study" hasArrow>
-              <Badge colorScheme="yellow" fontSize="9px">tune</Badge>
-            </Tooltip>
-          )}
-          {isTarget && (
-            <Tooltip label="An objective of the optimization study measures this node" hasArrow>
-              <Badge colorScheme="purple" fontSize="9px">target</Badge>
-            </Tooltip>
-          )}
-          {studySize && (
-            <Tooltip label="parameters explored / objectives" hasArrow>
-              <Badge colorScheme="yellow" fontSize="9px">study {studySize}</Badge>
-            </Tooltip>
-          )}
           {isExecuting && <Spinner size="xs" speed="0.8s" />}
         </HStack>
+        {/* Badges on their own row, wrapping so they stay inside the node */}
+        {hasBadges && (
+          <Flex wrap="wrap" justify="center" gap={1} mt={1}>
+            {data.projectNodePath && (
+              <Tooltip label="Uses this project's own copy of the node code; the library node is unchanged" hasArrow>
+                <Badge colorScheme="blue" fontSize="9px">project code</Badge>
+              </Tooltip>
+            )}
+            {isTuned && (
+              <Tooltip label="A parameter of this node is explored by the optimization study" hasArrow>
+                <Badge colorScheme="yellow" fontSize="9px">tune</Badge>
+              </Tooltip>
+            )}
+            {isTarget && (
+              <Tooltip label="An objective of the optimization study measures this node" hasArrow>
+                <Badge colorScheme="purple" fontSize="9px">target</Badge>
+              </Tooltip>
+            )}
+            {studySize && (
+              <Tooltip label="parameters explored / objectives" hasArrow>
+                <Badge colorScheme="yellow" fontSize="9px">study {studySize}</Badge>
+              </Tooltip>
+            )}
+          </Flex>
+        )}
       </Box>
       
       {/* Button field */}
@@ -361,6 +377,26 @@ export const CalculationNode = ({
                 OpenJupyter(data.file_name, data.nodeType ?? 'analysis');
               }}
               _hover={{ bg: "orange.500", transform: "scale(1.1)" }}
+              minW="18px"
+              h="18px"
+              borderRadius="sm"
+              boxShadow="sm"
+            />
+          </Tooltip>
+          <Tooltip label="Edit Code" hasArrow>
+            <IconButton
+              aria-label="Edit Code"
+              size="xs"
+              variant="solid"
+              bg="blue.400"
+              color="white"
+              icon={<Icon as={FiEdit3} boxSize={2.5} />}
+              onClick={(e) => {
+                e.stopPropagation();
+                // Opens the in-browser code editor (CodeEditorModal)
+                callbacks.onJupyter?.(id);
+              }}
+              _hover={{ bg: "blue.500", transform: "scale(1.1)" }}
               minW="18px"
               h="18px"
               borderRadius="sm"

@@ -34,6 +34,7 @@ interface WorkflowToolbarProps {
   isRefreshingCanvas: boolean;
   onImportNotebook: () => void;
   isImportingNotebook: boolean;
+  onOpenSimulationFiles: () => void;
   onDownloadProject: () => void;
   isDownloadingProject: boolean;
 }
@@ -55,6 +56,7 @@ export const WorkflowToolbar: React.FC<WorkflowToolbarProps> = ({
   isRefreshingCanvas,
   onImportNotebook,
   isImportingNotebook,
+  onOpenSimulationFiles,
   onDownloadProject,
   isDownloadingProject,
 }) => {
@@ -282,6 +284,20 @@ export const WorkflowToolbar: React.FC<WorkflowToolbarProps> = ({
               }}
             >
               Refresh canvas
+            </Button>
+
+            <Button
+              colorScheme="gray"
+              variant="outline"
+              size="sm"
+              onClick={onOpenSimulationFiles}
+              isDisabled={!selectedProject}
+              _disabled={{
+                opacity: 0.4,
+                cursor: "not-allowed"
+              }}
+            >
+              Simulation files
             </Button>
 
             <Button

@@ -27,7 +27,7 @@ import {
   AlertDialogOverlay,
   VStack,
 } from '@chakra-ui/react';
-import { CodeEditorModal } from './components/codeEditorModal';
+import { CodeEditorModal, NodeRefreshResult, SavedCode } from './components/codeEditorModal';
 import { API_BASE_URL } from '../../config/urls';
 import { openJupyterTree, normalizeTenant } from '../../api/jupyterTenant';
 import '@xyflow/react/dist/style.css';
@@ -49,6 +49,7 @@ import { useUploadedNodes } from '../../hooks/useUploadedNodes';
 import { useWorkflowApi } from '../../hooks/useWorkflowApi';
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
 import NodeDetailsContent from './components/nodeDetailModal';
+import { SimulationIoModal } from './components/SimulationIoModal';
 import OptimizationStudyModal from './components/optimization/OptimizationStudyModal';
 import { isOptimizationNode } from './utils/studyAddress';
 import { DeleteConfirmDialog } from './components/deleteConfirmDialog';
@@ -104,6 +105,7 @@ const HomeView = () => {
   const { data: uploadedNodes, isLoading: isNodesLoading, error, refetch: refetchNodes } = useUploadedNodes();
   const reactFlowInstance = useRef<ReactFlowInstance<Node<CalculationNodeData>, Edge> | null>(null);
   const { isOpen: isCodeOpen, onOpen: onCodeOpen, onClose: onCodeClose } = useDisclosure();
+  const { isOpen: isSimulationOpen, onOpen: onSimulationOpen, onClose: onSimulationClose } = useDisclosure();
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -190,8 +192,12 @@ const HomeView = () => {
 
     try {
       // Get project name
-      const projectName = projects.find(p => p.id === selectedProject)?.name || selectedProject;
-      const jupyterUrl = await openJupyterTree(`codes/projects/${selectedProject}/workflow.py`);
+      const project = projects.find(p => p.id === selectedProject);
+      const projectName = project?.name || selectedProject;
+      const jupyterUrl = await openJupyterTree(
+        `codes/projects/${selectedProject}/workflow.py`,
+        project?.tenant,
+      );
       
       // Create new tab
       addJupyterTab(selectedProject, projectName, jupyterUrl);
@@ -451,7 +457,8 @@ const HomeView = () => {
       data: {
         label: nodeData.label,
         schema: nodeData.schema,
-        file_name: nodeData.file_name
+        file_name: nodeData.file_name,
+        file_id: nodeData.file_id
       }
     };
     setSelectedNode(tempNode as any);
@@ -467,12 +474,121 @@ const HomeView = () => {
       data: {
         label: nodeData.label,
         schema: nodeData.schema,
-        file_name: nodeData.file_name
+        file_name: nodeData.file_name,
+        file_id: nodeData.file_id
       }
     };
     setSelectedNode(tempNode as any);
     onCodeOpen();
   }, [onCodeOpen]);
+
+  // Tell the user what nodes lost when they moved to new code
+  const reportNodeRefresh = useCallback((result: NodeRefreshResult) => {
+    const dropped = Object.values(result.dropped_parameters || {}).flat();
+    const ports = Object.values(result.removed_ports || {}).flat();
+    const retyped = Object.values(result.retyped_ports || {}).flat();
+    if (!dropped.length && !ports.length && !retyped.length) return;
+    const parts = [];
+    if (dropped.length) parts.push(`dropped edits of removed parameters: ${[...new Set(dropped)].join(', ')}`);
+    if (ports.length) parts.push(`removed ports: ${[...new Set(ports)].join(', ')}`);
+    if (retyped.length) parts.push(`ports with a new type: ${[...new Set(retyped)].join(', ')}`);
+    if (result.dangling_edges?.length) parts.push(`${result.dangling_edges.length} connection(s) now point to a removed or retyped port; delete them`);
+    toast({
+      title: "Nodes updated to the new code",
+      description: parts.join('; '),
+      status: "warning",
+      duration: 9000,
+      isClosable: true,
+    });
+  }, [toast]);
+
+  // Put the server's new data on the updated canvas nodes. Only their data
+  // changes, so moves and other canvas edits made meanwhile are kept (a
+  // full flow refresh would replace them, and drops saves until it lands).
+  const applyNodeRefresh = useCallback((result: NodeRefreshResult) => {
+    const fresh = result.nodes || {};
+    setSharedNodes(nds => nds.map(n => (
+      fresh[n.id] ? { ...n, data: { ...fresh[n.id], color: n.data.color } } : n
+    )));
+    reportNodeRefresh(result);
+  }, [setSharedNodes, reportNodeRefresh]);
+
+  // After node code was saved in the editor. A canvas node's code is the
+  // project copy: the server already moved the project's nodes onto it.
+  // Palette code is the library file: refresh the palette, then the canvas
+  // nodes of this project that still use the library code.
+  const handleNodeCodeSaved = useCallback(async (saved: SavedCode) => {
+    if (saved.refresh) {
+      applyNodeRefresh(saved.refresh);
+      return;
+    }
+
+    void refetchNodes();
+    const node = selectedNode;
+    if (!node || !saved.className || !saved.fileId) return;
+    if (saved.forked) {
+      // Point the editor at the copy so later saves go to it
+      setSelectedNode({
+        ...node,
+        data: { ...node.data, label: saved.className, file_name: saved.fileName ?? '', file_id: saved.fileId },
+      });
+      return;
+    }
+    if (!selectedProject) return;
+
+    try {
+      const header = await createAuthHeaders();
+      const response = await fetch(`${API_BASE_URL}/workflow/${selectedProject}/nodes/refresh-schema/`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { ...header, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file_id: saved.fileId, class_name: saved.className }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result.error || `HTTP ${response.status}`);
+      }
+      applyNodeRefresh(result);
+    } catch (error) {
+      console.error('Failed to refresh node schemas:', error);
+      toast({
+        title: "Canvas not updated",
+        description: `The code was saved, but the nodes on the canvas were not updated: ${error instanceof Error ? error.message : error}`,
+        status: "error",
+        duration: 6000,
+        isClosable: true,
+      });
+    }
+  }, [selectedNode, selectedProject, refetchNodes, applyNodeRefresh, toast]);
+
+  // Canvas nodes edit this project's copy of their class; palette entries
+  // edit the library file itself.
+  const codeEditorTarget = useMemo(() => {
+    const data = selectedNode?.data;
+    const isCanvasNode = !!selectedNode && !selectedNode.id.startsWith('sidebar_');
+    if (isCanvasNode && selectedProject && data?.label) {
+      const query = data.file_id ? `?file_id=${encodeURIComponent(data.file_id)}` : '';
+      const endpoint = `/node-code/{identifier}/${query}`;
+      return {
+        identifier: data.label,
+        endpoints: {
+          baseUrl: `${API_BASE_URL}/workflow/${selectedProject}`,
+          getCode: endpoint,
+          saveCode: endpoint,
+          revertCode: endpoint,
+        },
+      };
+    }
+    return {
+      identifier: data?.file_id || data?.file_name || '',
+      endpoints: {
+        baseUrl: `${API_BASE_URL}/box`,
+        getCode: '/files/{identifier}/code/',
+        saveCode: '/files/{identifier}/code/',
+        forkCode: '/files/{file_id}/fork/',
+      },
+    };
+  }, [selectedNode, selectedProject]);
 
   // Change category color from the sidebar
   const handleChangeCategoryColor = useCallback((catname: string, color: string) => {
@@ -498,6 +614,11 @@ const HomeView = () => {
     requestNodeDelete([nodeId]);
   }, [requestNodeDelete]);
 
+  const selectedProjectTenant = useMemo(
+    () => projects.find((project) => project.id === selectedProject)?.tenant,
+    [projects, selectedProject],
+  );
+
   // Define nodeTypes in useMemo - map all category types to calculationNode components
   const nodeTypes = useMemo(() => {
     const calculationNodeComponent = (props: NodeProps<Node<CalculationNodeData>>) => (
@@ -507,6 +628,7 @@ const HomeView = () => {
         onInfo={handleNodeInfo}
         onDelete={handleNodeDelete}
         onNodeUpdate={handleNodeUpdate}
+        projectTenant={selectedProjectTenant}
       />
     );
 
@@ -540,7 +662,7 @@ const HomeView = () => {
     });
 
     return types;
-  }, [handleNodeJupyter, handleNodeInfo, handleNodeDelete, handleNodeUpdate, uploadedNodes]);
+  }, [handleNodeJupyter, handleNodeInfo, handleNodeDelete, handleNodeUpdate, uploadedNodes, selectedProjectTenant]);
 
 
   // Workflow API hooks
@@ -1747,8 +1869,15 @@ const HomeView = () => {
           isRefreshingCanvas={isRefreshingCanvas}
           onImportNotebook={handleImportNotebook}
           isImportingNotebook={isImportingNotebook}
+          onOpenSimulationFiles={onSimulationOpen}
           onDownloadProject={handleDownloadProject}
           isDownloadingProject={isDownloadingProject}
+        />
+        <SimulationIoModal
+          isOpen={isSimulationOpen}
+          onClose={onSimulationClose}
+          projectId={selectedProject}
+          canEdit={projects.find((project) => project.id === selectedProject)?.can_edit ?? true}
         />
           
         {/* ReactFlow: Needs to be wrapped in ReactFlowProvider */}
@@ -1886,16 +2015,14 @@ const HomeView = () => {
         <CodeEditorModal
           isOpen={isCodeOpen}
           onClose={onCodeClose}
-          identifier={selectedNode?.data.file_name || ''}
-          endpoints={{
-            baseUrl: `${API_BASE_URL}/box`,
-            getCode: '/files/{identifier}/code/',
-            saveCode: '/files/{identifier}/code/',
-          }}
+          identifier={codeEditorTarget.identifier}
+          endpoints={codeEditorTarget.endpoints}
           title={selectedNode ? `Code: ${selectedNode.data.label}` : 'Code Editor'}
           downloadFileName={selectedNode?.data.file_name || 'code.py'}
           showExecute={false}
           language="python"
+          nodeClassName={selectedNode?.data.label}
+          onSaved={handleNodeCodeSaved}
         />
 
         {/* Project deletion confirmation dialog */}

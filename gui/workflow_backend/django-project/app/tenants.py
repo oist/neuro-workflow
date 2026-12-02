@@ -41,7 +41,8 @@ HUB_USER_LEGACY = "user1"
 JUPYTER_HONESTY_NOTICE = (
     "Jupyter file browser hides other private projects in this space. "
     "The kernel and terminal can still see every path mounted in this Lab. "
-    "Isolation between project and community spaces is filesystem-level."
+    "The community Lab cannot see the project space. Code in the project Lab "
+    "can read every community project, including private ones (read-only)."
 )
 
 
