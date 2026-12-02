@@ -7,6 +7,7 @@ from app.tenants import same_tenant
 from app.workflow.models import ProjectMember
 from app.workflow.permissions import get_accessible_project
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -78,7 +79,14 @@ class ProjectMemberListView(APIView):
                 {"error": "That user is already invited."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        member = ProjectMember.objects.create(project=project, user=person)
+        try:
+            with transaction.atomic():
+                member = ProjectMember.objects.create(project=project, user=person)
+        except IntegrityError:
+            return Response(
+                {"error": "That user is already invited."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         return Response(_member_payload(member), status=status.HTTP_201_CREATED)
 
 

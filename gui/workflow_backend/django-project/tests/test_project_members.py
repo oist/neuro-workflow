@@ -1,11 +1,14 @@
 """An owner can invite a same-space user to edit a private project."""
 
+from unittest.mock import patch
+
 import pytest
 from app.tenants import TENANT_COMMUNITY, set_user_tenant
 from app.workflow.jupyter_views import visible_paths_payload
-from app.workflow.models import FlowProject, ProjectMember
+from app.workflow.models import FlowEdge, FlowNode, FlowProject, ProjectMember
 from app.workflow.path_utils import legacy_folder_name
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError
 from django.urls import reverse
 
 pytestmark = pytest.mark.django_db
@@ -105,6 +108,22 @@ def test_owner_invites_by_email_and_refuses_the_wrong_people(
     assert not ProjectMember.objects.filter(user=twin).exists()
 
 
+def test_duplicate_invite_race_returns_already_invited(
+    auth_client, user_alice, user_bob
+):
+    project = _project(user_alice)
+    with patch(
+        "app.workflow.project_members.ProjectMember.objects.create",
+        side_effect=IntegrityError,
+    ):
+        response = auth_client(user_alice).post(
+            _members(project), {"email": "bob@example.com"}, format="json"
+        )
+    assert response.status_code == 400
+    assert response.json()["error"] == "That user is already invited."
+    assert not ProjectMember.objects.filter(project=project, user=user_bob).exists()
+
+
 def test_member_cannot_delete_change_visibility_or_invite(
     auth_client, user_alice, user_bob
 ):
@@ -153,6 +172,53 @@ def test_owner_can_list_and_remove_an_invite(auth_client, user_alice, user_bob):
     assert removed.status_code == 204
     assert not ProjectMember.objects.filter(project=project, user=user_bob).exists()
     assert auth_client(user_bob).get(_detail(project)).status_code == 404
+
+
+def test_invited_user_can_read_nodes_and_edges(
+    auth_client, user_alice, user_bob, user_admin
+):
+    project = _project(user_alice)
+    ProjectMember.objects.create(project=project, user=user_bob)
+    source = FlowNode.objects.create(
+        id="n1",
+        project=project,
+        position_x=0,
+        position_y=0,
+        node_type="default",
+        data={"label": "Reader", "nodeType": "analysis"},
+    )
+    target = FlowNode.objects.create(
+        id="n2",
+        project=project,
+        position_x=10,
+        position_y=0,
+        node_type="default",
+        data={"label": "Writer", "nodeType": "analysis"},
+    )
+    FlowEdge.objects.create(
+        id="e1", project=project, source_node=source, target_node=target
+    )
+    invited = auth_client(user_bob)
+    nodes_url = reverse("workflow:workflow-node-list-create", args=[project.id])
+    edges_url = reverse("workflow:workflow-edge-list-create", args=[project.id])
+    node_url = reverse("workflow:workflow-node-detail", args=[project.id, "n1"])
+
+    listed = invited.get(nodes_url)
+    assert listed.status_code == 200, listed.content
+    assert {row["id"] for row in listed.json()} == {"n1", "n2"}
+
+    one = invited.get(node_url)
+    assert one.status_code == 200, one.content
+    assert one.json()["id"] == "n1"
+
+    edges = invited.get(edges_url)
+    assert edges.status_code == 200, edges.content
+    assert {row["id"] for row in edges.json()} == {"e1"}
+
+    stranger = auth_client(user_admin)
+    assert stranger.get(nodes_url).status_code == 404
+    assert stranger.get(node_url).status_code == 404
+    assert stranger.get(edges_url).status_code == 404
 
 
 def test_jupyter_writable_list_contains_the_invited_project_id(

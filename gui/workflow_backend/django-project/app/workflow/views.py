@@ -201,7 +201,11 @@ class FlowNodeViewSet(viewsets.ModelViewSet):
         user = self.request.user
         return FlowNode.objects.filter(project_id=project_id).filter(
             Q(project__tenant__in=tenant_query_values(get_user_tenant(user)))
-            & (Q(project__owner=user) | Q(project__visibility=FlowProject.Visibility.PUBLIC))
+            & (
+                Q(project__owner=user)
+                | Q(project__visibility=FlowProject.Visibility.PUBLIC)
+                | Q(project__members__user=user)
+            )
         )
 
     def initial(self, request, *args, **kwargs):
@@ -444,7 +448,11 @@ class FlowEdgeViewSet(viewsets.ModelViewSet):
         user = self.request.user
         return FlowEdge.objects.filter(project_id=project_id).filter(
             Q(project__tenant__in=tenant_query_values(get_user_tenant(user)))
-            & (Q(project__owner=user) | Q(project__visibility=FlowProject.Visibility.PUBLIC))
+            & (
+                Q(project__owner=user)
+                | Q(project__visibility=FlowProject.Visibility.PUBLIC)
+                | Q(project__members__user=user)
+            )
         )
 
     def initial(self, request, *args, **kwargs):
