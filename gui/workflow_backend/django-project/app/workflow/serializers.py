@@ -94,6 +94,8 @@ class FlowProjectSerializer(serializers.ModelSerializer):
             return False
         if not same_tenant(user, obj):
             return False
+        if obj.members.filter(user_id=user.id).exists():
+            return True
         return obj.visibility == FlowProject.Visibility.PUBLIC
 
     def get_can_delete(self, obj):

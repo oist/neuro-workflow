@@ -1,7 +1,8 @@
 """Permission rules for FlowProject visibility and tenant isolation.
 
 Current product rule:
-- Private projects are visible and editable only to the owner.
+- Private projects are visible and editable by the owner and by users the
+  owner has invited.
 - Public projects are visible and editable by any authenticated user in the
   same tenant.
 - A project-space user can also read a public community project. That read
@@ -38,6 +39,15 @@ def _project_of(obj):
     return project
 
 
+def is_project_member(user, project) -> bool:
+    """True when this same-space user was invited to the project."""
+    if project is None or not getattr(user, "is_authenticated", False):
+        return False
+    if not same_tenant(user, project):
+        return False
+    return project.members.filter(user_id=user.id).exists()
+
+
 def project_user_may_read_community(user, project) -> bool:
     """Project-space users may open a public community project, read-only."""
     if project is None or not getattr(user, "is_authenticated", False):
@@ -59,7 +69,9 @@ class IsAuthenticatedAndProjectVisible(permissions.BasePermission):
         project = _project_of(obj)
         if project is None:
             return False
-        if project.owner_id == request.user.id:
+        if project.owner_id == request.user.id or is_project_member(
+            request.user, project
+        ):
             return True
         if not same_tenant(request.user, project):
             return (
@@ -122,13 +134,14 @@ def get_accessible_project(request, project_id, *, write: bool = False) -> FlowP
         raise exceptions.NotFound("Project not found.")
 
     is_owner = project.owner_id == request.user.id
+    is_member = is_project_member(request.user, project)
     is_public = project.visibility == FlowProject.Visibility.PUBLIC
-    if not (is_owner or is_public):
+    if not (is_owner or is_member or is_public):
         raise exceptions.NotFound("Project not found.")
 
     if write and not in_tenant:
         raise exceptions.PermissionDenied("Not allowed to modify this project.")
-    if write and not (is_owner or is_public):
+    if write and not (is_owner or is_member or is_public):
         raise exceptions.PermissionDenied("Not allowed to modify this project.")
 
     return project
@@ -139,12 +152,19 @@ def tenant_queryset(user):
     from django.db.models import Q
 
     user_tenant = get_user_tenant(user)
-    visible = Q(owner=user) | (
-        Q(tenant__in=tenant_query_values(user_tenant))
-        & Q(visibility=FlowProject.Visibility.PUBLIC)
+    visible = (
+        Q(owner=user)
+        | (
+            Q(tenant__in=tenant_query_values(user_tenant))
+            & Q(visibility=FlowProject.Visibility.PUBLIC)
+        )
+        | (
+            Q(members__user=user)
+            & Q(tenant__in=tenant_query_values(user_tenant))
+        )
     )
     if user_tenant == TENANT_PROJECT:
         visible |= Q(tenant__in=tenant_query_values(TENANT_COMMUNITY)) & Q(
             visibility=FlowProject.Visibility.PUBLIC
         )
-    return FlowProject.objects.filter(is_active=True).filter(visible)
+    return FlowProject.objects.filter(is_active=True).filter(visible).distinct()

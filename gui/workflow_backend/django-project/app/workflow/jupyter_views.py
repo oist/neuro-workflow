@@ -17,7 +17,7 @@ from app.tenants import (
     is_node_reviewer,
     tenant_query_values,
 )
-from app.workflow.models import FlowProject
+from app.workflow.models import FlowProject, ProjectMember
 from app.workflow.path_utils import legacy_folder_name
 from app.workflow.viewer_tokens import mint_viewer_token
 
@@ -28,8 +28,15 @@ def visible_projects_for_user(user):
     tenant = get_user_tenant(user)
     return FlowProject.objects.filter(is_active=True).filter(
         Q(owner=user)
-        | (Q(tenant__in=tenant_query_values(tenant)) & Q(visibility=FlowProject.Visibility.PUBLIC))
-    )
+        | (
+            Q(tenant__in=tenant_query_values(tenant))
+            & Q(visibility=FlowProject.Visibility.PUBLIC)
+        )
+        | (
+            Q(members__user=user)
+            & Q(tenant__in=tenant_query_values(tenant))
+        )
+    ).distinct()
 
 
 def _exclusive_legacy_names(tenant: str) -> set[str]:
@@ -46,14 +53,20 @@ def _exclusive_legacy_names(tenant: str) -> set[str]:
 
 def _writable_project_ids(user, projects, exclusive: set[str]) -> list[str]:
     """Project folders this user may change. Public projects stay listed for others."""
+    member_ids = set(
+        ProjectMember.objects.filter(
+            user=user, project_id__in=[project.id for project in projects]
+        ).values_list("project_id", flat=True)
+    )
     writable: list[str] = []
     for project in projects:
-        if project.owner_id != getattr(user, "id", None):
-            continue
-        writable.append(str(project.id))
-        folder = legacy_folder_name(project)
-        if folder in exclusive:
-            writable.append(folder)
+        if project.owner_id == getattr(user, "id", None):
+            writable.append(str(project.id))
+            folder = legacy_folder_name(project)
+            if folder in exclusive:
+                writable.append(folder)
+        elif project.id in member_ids:
+            writable.append(str(project.id))
     return sorted(set(writable))
 
 
