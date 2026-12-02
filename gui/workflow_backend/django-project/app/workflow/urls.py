@@ -276,7 +276,7 @@ POST /workflow/{workflow_id}/generate-code/
       "id": "node1",
       "position": {"x": 100, "y": 100},
       "type": "calculationNode",
-      "data": {"label": "BuildSonataNetworkNode"}
+      "data": {"label": "NW_Population"}
     }
   ],
   "edges": [
