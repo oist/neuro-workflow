@@ -94,11 +94,89 @@ export const ProjectSelector = ({
   const [referenceDraft, setReferenceDraft] = useState<string>('');
   const [hpcTargetDraft, setHpcTargetDraft] = useState<HpcTarget>('');
   const [attributionDraft, setAttributionDraft] = useState<AttributionDraft>(emptyAttribution());
+  const [invited, setInvited] = useState<{ user_id: number; email: string; name: string }[]>([]);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteBusy, setInviteBusy] = useState(false);
   const { isOpen: isAckOpen, onOpen: onAckOpen, onClose: onAckClose } = useDisclosure();
   const { isOpen: isUploadOpen, onOpen: onUploadOpen, onClose: onUploadClose } = useDisclosure();
   const currentProject = selectedProject
     ? projects.find((p) => p.id === selectedProject) ?? null
     : null;
+  const loadInvites = useCallback(async (projectId: string) => {
+    const headers = await createAuthHeaders();
+    const response = await fetch(`/api/workflow/${projectId}/members/`, {
+      credentials: "include",
+      headers,
+    });
+    if (!response.ok) {
+      setInvited([]);
+      return;
+    }
+    const body = await response.json();
+    setInvited(Array.isArray(body.members) ? body.members : []);
+  }, []);
+
+  const invitePerson = useCallback(async () => {
+    if (!selectedProject || !inviteEmail.trim() || inviteBusy) {
+      return;
+    }
+    setInviteBusy(true);
+    try {
+      const headers = await createAuthHeaders();
+      const response = await fetch(`/api/workflow/${selectedProject}/members/`, {
+        method: "POST",
+        credentials: "include",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ email: inviteEmail.trim() }),
+      });
+      let message = `HTTP ${response.status}`;
+      try {
+        const body = await response.json();
+        if (typeof body.error === "string" && body.error) {
+          message = body.error;
+        }
+      } catch {
+        message = `HTTP ${response.status}`;
+      }
+      if (!response.ok) {
+        toast({
+          title: "Could not invite",
+          description: message,
+          status: "error",
+          duration: 3000,
+          isClosable: true,
+        });
+        return;
+      }
+      setInviteEmail("");
+      await loadInvites(selectedProject);
+    } finally {
+      setInviteBusy(false);
+    }
+  }, [inviteBusy, inviteEmail, loadInvites, selectedProject, toast]);
+
+  const removeInvite = useCallback(async (userId: number) => {
+    if (!selectedProject) {
+      return;
+    }
+    const headers = await createAuthHeaders();
+    const response = await fetch(`/api/workflow/${selectedProject}/members/${userId}/`, {
+      method: "DELETE",
+      credentials: "include",
+      headers,
+    });
+    if (!response.ok) {
+      toast({
+        title: "Could not remove the invite",
+        status: "error",
+        duration: 3000,
+        isClosable: true,
+      });
+      return;
+    }
+    await loadInvites(selectedProject);
+  }, [loadInvites, selectedProject, toast]);
+
   const projectOptions = useMemo(() => toProjectOptions(projects), [projects]);
   const selectedOption =
     projectOptions.find((option) => option.value === selectedProject) ?? null;
@@ -739,6 +817,12 @@ export const ProjectSelector = ({
                       links: project?.links ?? [],
                       contributors: project?.contributors ?? [],
                     });
+                    setInviteEmail("");
+                    if (project?.can_change_visibility) {
+                      void loadInvites(project.id);
+                    } else {
+                      setInvited([]);
+                    }
                     onContextOpen();
                   }}
                   _hover={{
@@ -908,6 +992,44 @@ export const ProjectSelector = ({
                 </Text>
               )}
             </Box>
+            {currentProject?.can_change_visibility && (
+              <Box mb={4}>
+                <FormLabel fontSize="sm">Invite to this project</FormLabel>
+                <HStack mb={2}>
+                  <Input
+                    value={inviteEmail}
+                    onChange={(event) => setInviteEmail(event.target.value)}
+                    placeholder="Email of a signed-in user in this space"
+                    aria-label="Invite email"
+                  />
+                  <Button
+                    onClick={() => void invitePerson()}
+                    isLoading={inviteBusy}
+                    isDisabled={!inviteEmail.trim()}
+                  >
+                    Invite
+                  </Button>
+                </HStack>
+                {invited.length === 0 ? (
+                  currentProject.visibility === "private" ? (
+                    <Text fontSize="xs" color="gray.500">
+                      No one else can edit this project yet.
+                    </Text>
+                  ) : null
+                ) : (
+                  <VStack align="stretch" spacing={1}>
+                    {invited.map((person) => (
+                      <HStack key={person.user_id} justify="space-between">
+                        <Text fontSize="sm">{person.email}</Text>
+                        <Button size="xs" variant="ghost" onClick={() => void removeInvite(person.user_id)}>
+                          Remove
+                        </Button>
+                      </HStack>
+                    ))}
+                  </VStack>
+                )}
+              </Box>
+            )}
             <Box mb={4}>
               <FormLabel fontSize="sm">Reference</FormLabel>
               <Textarea

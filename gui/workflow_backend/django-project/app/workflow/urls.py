@@ -2,6 +2,7 @@ from django.urls import path
 
 from .jupyter_views import JupyterSessionView, JupyterVisiblePathsView
 from .project_archive import ProjectArchiveView
+from .project_members import ProjectMemberDetailView, ProjectMemberListView
 from .views import (
     BatchCodeGenerationView,
     BatchWorkflowRunView,
@@ -63,6 +64,16 @@ urlpatterns = [
     path(
         "<uuid:workflow_id>/", project_detail, name="workflow-detail"
     ),  # GET(description), PUT/PATCH(update), DELETE
+    path(
+        "<uuid:workflow_id>/members/",
+        ProjectMemberListView.as_view(),
+        name="workflow-members",
+    ),
+    path(
+        "<uuid:workflow_id>/members/<int:user_id>/",
+        ProjectMemberDetailView.as_view(),
+        name="workflow-member",
+    ),
     # flow data management
     path(
         "<uuid:workflow_id>/flow/", project_flow, name="workflow-flow"

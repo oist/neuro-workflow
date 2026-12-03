@@ -71,6 +71,29 @@ class FlowProject(models.Model):
         return self.name
 
 
+class ProjectMember(models.Model):
+    """A signed-in user the owner invited to edit this project."""
+
+    project = models.ForeignKey(
+        FlowProject, on_delete=models.CASCADE, related_name="members"
+    )
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="project_memberships"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "flow_project_members"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project", "user"], name="unique_project_member"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user_id} on {self.project_id}"
+
+
 class FlowNode(models.Model):
     id = models.CharField(max_length=255, primary_key=True)  # React Flow node ID
     project = models.ForeignKey(
