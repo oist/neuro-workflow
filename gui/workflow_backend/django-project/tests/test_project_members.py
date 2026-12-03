@@ -221,6 +221,32 @@ def test_invited_user_can_read_nodes_and_edges(
     assert stranger.get(edges_url).status_code == 404
 
 
+def test_public_project_with_two_invitees_lists_each_node_and_edge_once(
+    auth_client, user_alice, user_bob, user_admin
+):
+    project = _project(user_alice, visibility="public")
+    ProjectMember.objects.create(project=project, user=user_bob)
+    ProjectMember.objects.create(project=project, user=user_admin)
+    node = FlowNode.objects.create(
+        id="n1",
+        project=project,
+        position_x=0,
+        position_y=0,
+        node_type="default",
+        data={"label": "Reader", "nodeType": "analysis"},
+    )
+    FlowEdge.objects.create(
+        id="e1", project=project, source_node=node, target_node=node
+    )
+    client = auth_client(user_bob)
+    nodes = client.get(reverse("workflow:workflow-node-list-create", args=[project.id]))
+    edges = client.get(reverse("workflow:workflow-edge-list-create", args=[project.id]))
+    assert nodes.status_code == 200, nodes.content
+    assert edges.status_code == 200, edges.content
+    assert [row["id"] for row in nodes.json()] == ["n1"]
+    assert [row["id"] for row in edges.json()] == ["e1"]
+
+
 def test_jupyter_writable_list_contains_the_invited_project_id(
     auth_client, user_alice, user_bob
 ):

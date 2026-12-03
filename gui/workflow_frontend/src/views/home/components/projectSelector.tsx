@@ -1011,9 +1011,11 @@ export const ProjectSelector = ({
                   </Button>
                 </HStack>
                 {invited.length === 0 ? (
-                  <Text fontSize="xs" color="gray.500">
-                    No one else can edit this project yet.
-                  </Text>
+                  currentProject.visibility === "private" ? (
+                    <Text fontSize="xs" color="gray.500">
+                      No one else can edit this project yet.
+                    </Text>
+                  ) : null
                 ) : (
                   <VStack align="stretch" spacing={1}>
                     {invited.map((person) => (
