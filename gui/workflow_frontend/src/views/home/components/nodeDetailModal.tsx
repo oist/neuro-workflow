@@ -538,7 +538,7 @@ const NodeDetailsContent: React.FC<NodeDetailsContentProps> = ({ nodeData, canEd
   const getNodeType = (): string | undefined => {
     // Try to get node type from various possible locations
     if (localNodeData?.data?.file_name) {
-      // Extract class name from filename (e.g., "BuildSonataNetworkNode.py" -> "BuildSonataNetworkNode")
+      // Extract class name from filename (e.g., "NW_Population.py" -> "NW_Population")
       const fileName = localNodeData.data.file_name;
       return fileName.replace('.py', '');
     }
