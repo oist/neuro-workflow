@@ -1,6 +1,6 @@
 [build-system]
-requires = ["setuptools>=61", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 [project]
 name = "neuroworkflow"
@@ -46,11 +46,41 @@ optimization = [
 [project.scripts]
 neuroworkflow = "neuroworkflow.cli.commands:main"
 
-[tool.setuptools]
-package-dir = {"" = "src"}
-
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.hatch.build.targets.wheel]
+sources = ["src"]
+only-include = [
+  # library code (everything except nodes)
+  "src/neuroworkflow/__init__.py",
+  "src/neuroworkflow/core",
+  "src/neuroworkflow/optimization",
+  "src/neuroworkflow/utils",
+  "src/neuroworkflow/agent",
+  "src/neuroworkflow/cli",
+  # nodes: only the generic NW_* nodes
+  "src/neuroworkflow/nodes/__init__.py",
+  "src/neuroworkflow/nodes/analysis/__init__.py",
+  "src/neuroworkflow/nodes/analysis/NW_Analysis.py",
+  "src/neuroworkflow/nodes/analysis/NW_NetworkView.py",
+  "src/neuroworkflow/nodes/analysis/NW_TVB_FunctionalConnectivity.py",
+  "src/neuroworkflow/nodes/analysis/NW_TVB_TimeSeriesPlot.py",
+  "src/neuroworkflow/nodes/network/__init__.py",
+  "src/neuroworkflow/nodes/network/NW_Connectivity.py",
+  "src/neuroworkflow/nodes/network/NW_Population.py",
+  "src/neuroworkflow/nodes/network/NW_TVB_Connectivity.py",
+  "src/neuroworkflow/nodes/network/NW_TVB_Coupling.py",
+  "src/neuroworkflow/nodes/network/NW_TVB_Model.py",
+  "src/neuroworkflow/nodes/stimulus/__init__.py",
+  "src/neuroworkflow/nodes/stimulus/NW_IClamp.py",
+  "src/neuroworkflow/nodes/stimulus/NW_SpikeTrains.py",
+  "src/neuroworkflow/nodes/stimulus/NW_TVB_Stimulus.py",
+  "src/neuroworkflow/nodes/simulation/__init__.py",
+  "src/neuroworkflow/nodes/simulation/NW_SimConfig.py",
+  "src/neuroworkflow/nodes/simulation/NW_TVB_Integrator.py",
+  "src/neuroworkflow/nodes/simulation/NW_TVB_Monitor.py",
+  "src/neuroworkflow/nodes/simulation/NW_TVB_Simulator.py",
+  "src/neuroworkflow/nodes/optimization/__init__.py",
+  "src/neuroworkflow/nodes/optimization/NW_Optimization.py",
+]
 
 [tool.black]
 line-length = 88
