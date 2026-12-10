@@ -146,18 +146,18 @@ Let's trace how data flows through a connection:
 #### 1. Source Node Executes
 
 ```python
-# Source node (e.g., BuildSonataNetworkNode) executes
+# Source node executes
 def process(self):
     # ... node does its work ...
-    
+
     # Node produces output
-    sonata_network = self._build_network()
-    
+    result = self._compute()
+
     # Set output port value
-    self._output_ports['sonata_net'].set_value(sonata_network)
-    
+    self._output_ports['result'].set_value(result)
+
     # Propagate to connected nodes
-    self._output_ports['sonata_net'].propagate()
+    self._output_ports['result'].propagate()
 ```
 
 #### 2. Value Propagation
@@ -173,15 +173,15 @@ def propagate(self):
 #### 3. Target Node Receives Data
 
 ```python
-# Target node (e.g., SimulateSonataNetworkNode) needs the data
+# Target node needs the data
 def process(self):
     # Get value from input port
     # If connected, gets value from source
     # If not connected, gets local/default value
-    sonata_net = self._input_ports['sonata_net'].get_value()
-    
+    result = self._input_ports['result'].get_value()
+
     # Use the data
-    self._simulate(sonata_net)
+    self._use(result)
 ```
 
 ### Input Port Value Resolution
@@ -238,10 +238,10 @@ The workflow system uses **topological sorting** to determine execution order:
 ```
 Workflow: Network Build → Neuron Setup → Connection → Simulation
 
-Step 1: BuildSonataNetworkNode executes
-  ├─ Reads: sonata_path (parameter)
-  ├─ Produces: sonata_net (output)
-  └─ Sets: sonata_net output port value
+Step 1: NW_Population executes
+  ├─ Reads: iclamp (optional, from NW_IClamp)
+  ├─ Produces: population (output)
+  └─ Sets: population output port value
 
 Step 2: NW_Population executes
   ├─ Reads: iclamp (optional, from NW_IClamp)
@@ -269,17 +269,13 @@ Let's build a realistic brain modeling workflow:
 
 #### Step 1: Build Network Structure
 
-**Node**: `BuildSonataNetworkNode`
-- **Inputs**: None (starts the workflow)
-- **Parameters**:
-  - `sonata_path`: Path to SONATA network files
-  - `net_config_file`: Network configuration
-  - `sim_config_file`: Simulation configuration
+**Node**: `NW_Population`
+- **Inputs**:
+  - `iclamp`: Optional, from `NW_IClamp`
 - **Outputs**:
-  - `sonata_net`: SONATA network object
-  - `node_collections`: Population metadata
+  - `population`: One population of neurons
 
-**What it does**: Loads a pre-built network structure (e.g., 300 point neurons)
+**What it does**: Creates one population of neurons. Use one node per population.
 
 #### Step 2: Configure Neurons
 
@@ -452,7 +448,7 @@ Repeat for every population: `populations` accepts fan-in, so each one connects 
 that same input.
 
 **Method 2: Connection Menu**
-1. Click on `BuildSonataNetworkNode`
+1. Click on `NW_Population`
 2. Right-click on an output port
 3. Select "Connect to..."
 4. Choose target node and input port from menu
@@ -525,8 +521,8 @@ NodeA ──→ NodeB ──→ NodeE
 ### 1. Start with Structure
 
 Always begin with a network/structure builder node:
-- `BuildSonataNetworkNode`: Loads existing network
-- `TVBConnectivitySetUpNode`: Sets up connectivity matrix
+- `NW_Population`: One population of neurons
+- `NW_TVB_Connectivity`: Sets up connectivity matrix
 
 ### 2. Configure Components
 
@@ -553,8 +549,8 @@ Many nodes output metadata that other nodes need:
 
 Final node should be a simulation/execution node:
 - `NW_SimConfig`, usually followed by `NW_Analysis`
-- `SimulateSonataNetworkNode`
-- `TVBSimulatorNode`
+- `NW_SimConfig`
+- `NW_TVB_Simulator`
 
 ---
 

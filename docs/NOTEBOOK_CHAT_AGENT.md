@@ -319,7 +319,7 @@ agent start.
 ```python
 from neuroworkflow.agent import chat, get_agent, list_models, reset_agent, ChatPanel
 
-chat("explain the BuildSonataNetworkNode ports")   # one-shot, streams to stdout
+chat("explain the NW_Population ports")   # one-shot, streams to stdout
 agent = get_agent()                                 # shared singleton; project id from the notebook folder
 agent = get_agent(user_token="eyJ...")              # manual token override (rebuilt if token changes)
 agent = get_agent(model="MiniMax-M3")               # switch model (ids from list_models(); new conversation)

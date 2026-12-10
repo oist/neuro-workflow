@@ -368,10 +368,10 @@ class MultiplyByFactorNode(Node):
         return {"y": x * self._parameters["factor"]}
 ```
 
-Here's a simplified example of a spike analysis node:
+Here's a simplified example of an analysis node:
 
 ```python
-class SpikeAnalysisNode(Node):
+class NW_Analysis(Node):
     NODE_DEFINITION = NodeDefinitionSchema(
         type='spike_analysis',
         description='Analyzes spike trains from neural simulations',
