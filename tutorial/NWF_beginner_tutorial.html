@@ -1,0 +1,397 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neuro-Workflow Beginner Tutorial</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--ink:#1d2230;--muted:#5b6475;--line:#e3e5ea;--accent:#2a6fdb;--pin:#f5b041;--pinink:#3a2a00;--tip:#eaf4ea;--tipb:#3b8b47;--note:#fff4e5;--noteb:#d9822b;--code:#f1f3f6}
+@media (prefers-color-scheme:dark){:root{--bg:#15181e;--card:#1d2129;--ink:#e6e8ee;--muted:#a2a9b8;--line:#2e3440;--accent:#6aa3ff;--tip:#1c2b20;--note:#2e2416;--code:#262b35}}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.wrap{display:grid;grid-template-columns:250px 1fr;max-width:1240px;margin:auto;gap:32px;padding:0 20px}
+nav{position:sticky;top:0;align-self:start;padding:28px 0;height:100vh;overflow:auto}
+nav .brand{font-weight:700;font-size:18px;margin-bottom:4px} nav .sub{color:var(--muted);font-size:13px;margin-bottom:20px}
+nav a{display:flex;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:15px}
+nav a:hover,nav a.on{background:var(--card);box-shadow:0 0 0 1px var(--line)}
+nav a span{color:var(--accent);font-weight:700;min-width:16px}
+main{padding:28px 0 80px;min-width:0}
+header h1{margin:0 0 6px;font-size:32px} header p{color:var(--muted);margin:0 0 8px}
+.howto{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px;color:var(--muted);margin:16px 0 8px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px 28px;margin:24px 0}
+h2{margin:0 0 14px;font-size:24px;display:flex;align-items:center;gap:12px}
+.hnum{background:var(--accent);color:#fff;border-radius:50%;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;font-size:17px}
+.step{display:flex;gap:12px;margin:18px 0 8px} .sn{flex:none;font-weight:700;color:var(--accent);min-width:34px}
+figure{margin:12px 0 22px} .shot{position:relative;display:inline-block;width:100%;border:1px solid var(--line);border-radius:10px;overflow:visible;background:#fff}
+.shot img{display:block;width:100%;height:auto;border-radius:10px}
+.pin{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;background:var(--pin);color:var(--pinink);font:700 14px/28px sans-serif;text-align:center;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.3);cursor:help;z-index:2}
+.legend{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:4px;font-size:14px}
+.legend li{display:flex;gap:8px;align-items:center} .lnum{flex:none;width:20px;height:20px;border-radius:50%;background:var(--pin);color:var(--pinink);font:700 12px/20px sans-serif;text-align:center}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;align-items:start}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;align-items:start}
+.prompt{position:relative;background:var(--code);border-left:4px solid var(--accent);border-radius:8px;padding:10px 14px;margin:10px 0}
+.plabel{font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
+.prompt pre{margin:4px 0 0;white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,monospace}
+.copy{position:absolute;top:8px;right:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;font-size:12px;padding:3px 8px;cursor:pointer}
+.res{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:12px 16px;margin:12px 0;font-size:15px} .res ul{margin:6px 0 0;padding-left:20px} a{color:var(--accent)}
+.tip,.note{border-radius:8px;padding:12px 14px;margin:14px 0} .tip{background:var(--tip);border-left:4px solid var(--tipb)} .note{background:var(--note);border-left:4px solid var(--noteb)}
+.md h3{font-size:19px;margin:26px 0 8px;color:var(--accent)} .md h4{font-size:17px;margin:22px 0 6px}
+.md pre{background:var(--code);border-radius:8px;padding:10px 14px;overflow-x:auto;font:14px/1.5 ui-monospace,Menlo,monospace} .md pre code{background:none;padding:0}
+.md blockquote{margin:12px 0;padding:10px 14px;background:var(--code);border-left:4px solid var(--accent);border-radius:8px} .md blockquote p{margin:4px 0}
+.md table{border-collapse:collapse;width:100%;font-size:14px;display:block;overflow-x:auto} .md th,.md td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top} .md th{background:var(--code)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.92em}
+ul.clean{padding-left:20px}
+@media (max-width:860px){.wrap{grid-template-columns:1fr} nav{position:static;height:auto;padding-bottom:0} section{padding:18px}}
+</style></head><body><div class="wrap">
+<nav><div class="brand">Neuro-Workflow</div><div class="sub">Beginner tutorial</div><a href="#start"><span>1</span>Create a project</a><a href="#workspace"><span>2</span>Get to know the workspace</a><a href="#node"><span>3</span>Understand a node</a><a href="#assistant"><span>4</span>Talk to the AI assistant</a><a href="#generic"><span>5</span>Build with generic nodes</a><a href="#run"><span>6</span>Run the simulation</a><a href="#custom"><span>7</span>Bring your own code as custom nodes</a><a href="#optimize"><span>8</span>Optimize a model</a><a href="#local"><span>9</span>Run your project on your own computer</a></nav>
+<main><header><h1>Neuro-Workflow: Getting Started</h1>
+<p>A step-by-step guide to building, running and importing brain models with Neuro-Workflow and its AI assistant.</p>
+<div class="howto"><span class="pin" style="position:static;transform:none;flex:none">1</span>Numbered markers show where to click. Hover a marker to see what it does; the list under each figure explains every number.</div>
+<div class="res"><b>Tutorial resources.</b> Download the files used in this tutorial from the <a href="https://www.dropbox.com/scl/fo/4l9fn5zrh9gpv509n2yep/AN3SFPxtr-YbC692fafnxcg?rlkey=6plyddpcbrost5nrdbe1mk1wy&st=49yia82z&dl=0" target="_blank" rel="noopener">tutorial resources folder</a>:
+<ul><li><code>TVB_whole_brain_examples.md</code>: eight whole-brain examples to reproduce with the NW_TVB_ nodes (section 5).</li>
+<li><code>connectivity_76.zip</code>: a 76-region human connectome in the format required by TVB (section 5).</li>
+<li><code>test_nest_pong_example_files.zip</code>: the source files of the NEST Game of Pong example (section 7).</li></ul></div></header>
+<section id="start"><h2><span class="hnum">1</span>Create a project</h2>
+<p>Every model lives inside a project. Start by creating one.</p>
+<div class="step"><span class="sn">1.1</span><div>In the top bar, open <b>Project</b> and click <b>New</b>.</div></div>
+<figure><div class="shot"><img src="media/image1.png" alt="Top bar: Project → New"><span class="pin" style="left:27%;top:22%" title="Open the Project menu">1</span><span class="pin" style="left:17%;top:70%" title="Click New">2</span></div><figcaption>Top bar: Project → New</figcaption><ol class="legend"><li><span class="lnum">1</span>Open the Project menu</li><li><span class="lnum">2</span>Click New</li></ol></figure>
+<div class="step"><span class="sn">1.2</span><div>Enter a <b>project name</b>, a short <b>description</b>, and choose the <b>visibility</b>. The other fields are optional; you can fill them in later.</div></div>
+<figure><div class="shot" style="max-width:700px"><img src="media/image2.png" alt="The Create Flow Project form"><span class="pin" style="left:50%;top:35%" title="Project name (required)">1</span><span class="pin" style="left:50%;top:52%" title="Description">2</span><span class="pin" style="left:1.5%;top:69%" title="Visibility: Private or Public">3</span><span class="pin" style="left:50%;top:82%" title="Optional fields, such as references, can be completed later">4</span></div><figcaption>The Create Flow Project form</figcaption><ol class="legend"><li><span class="lnum">1</span>Project name (required)</li><li><span class="lnum">2</span>Description</li><li><span class="lnum">3</span>Visibility: Private or Public</li><li><span class="lnum">4</span>Optional fields, such as references, can be completed later</li></ol></figure>
+</section><section id="workspace"><h2><span class="hnum">2</span>Get to know the workspace</h2>
+<div class="step"><span class="sn">2.1</span><div>Select your project in the drop-down menu on the left. Selecting it loads the canvas where the model is built.</div></div>
+<div class="step"><span class="sn">2.2</span><div>The buttons beside the project name let you edit the project information, see how to cite it, upload data to the project folder, and delete it.</div></div>
+<figure><div class="shot"><img src="media/image3.png" alt="Project Workspace panel"><span class="pin" style="left:3%;top:31%" title="Select your project">1</span><span class="pin" style="left:29.5%;top:25%" title="Edit project information">2</span><span class="pin" style="left:33.5%;top:25%" title="How to cite the project">3</span><span class="pin" style="left:38%;top:25%" title="Upload data to the project folder">4</span><span class="pin" style="left:42%;top:25%" title="Delete the project">5</span><span class="pin" style="left:13%;top:13%" title="Run the workflow (pink button)">6</span></div><figcaption>Project Workspace panel</figcaption><ol class="legend"><li><span class="lnum">1</span>Select your project</li><li><span class="lnum">2</span>Edit project information</li><li><span class="lnum">3</span>How to cite the project</li><li><span class="lnum">4</span>Upload data to the project folder</li><li><span class="lnum">5</span>Delete the project</li><li><span class="lnum">6</span>Run the workflow (pink button)</li></ol></figure>
+<div class="step"><span class="sn">2.3</span><div>Each panel has a gray button that hides or shows it. Hide panels when you want more room to look at the workflow on the canvas.</div></div>
+<figure><div class="shot"><img src="media/image4.png" alt="Gray buttons hide and show the panels"><span class="pin" style="left:3.2%;top:19.5%" title="Hide / show the Project panel">1</span><span class="pin" style="left:3.6%;top:54%" title="Hide / show the Nodes panel">2</span><span class="pin" style="left:97.3%;top:19%" title="Hide / show the Flow Designer panel">3</span></div><figcaption>Gray buttons hide and show the panels</figcaption><ol class="legend"><li><span class="lnum">1</span>Hide / show the Project panel</li><li><span class="lnum">2</span>Hide / show the Nodes panel</li><li><span class="lnum">3</span>Hide / show the Flow Designer panel</li></ol></figure>
+<div class="step"><span class="sn">2.4</span><div><b>Nodes panel.</b> Nodes are grouped by category. You can search for a node, then click and drag it onto the canvas. We highly recommend asking the AI assistant to find, add and connect the nodes for you: just describe what you want in the chat.</div></div>
+<div class="two">
+<figure><div class="shot" style="max-width:420px"><img src="media/image5.png" alt="Nodes panel"><span class="pin" style="left:68%;top:28%" title="Search nodes">1</span><span class="pin" style="left:96%;top:37%" title="Filter: all nodes, your nodes, shared nodes">2</span><span class="pin" style="left:58%;top:55%" title="Categories: open one and drag a node onto the canvas">3</span><span class="pin" style="left:78%;top:14%" title="Sync from disk: reload nodes after changes">4</span></div><figcaption>Nodes panel</figcaption><ol class="legend"><li><span class="lnum">1</span>Search nodes</li><li><span class="lnum">2</span>Filter: all nodes, your nodes, shared nodes</li><li><span class="lnum">3</span>Categories: open one and drag a node onto the canvas</li><li><span class="lnum">4</span>Sync from disk: reload nodes after changes</li></ol></figure>
+<figure><div class="shot" style="max-width:380px"><img src="media/image6.png" alt="Flow Designer panel"><span class="pin" style="left:93%;top:32%" title="Open JupyterLab tab">1</span><span class="pin" style="left:93%;top:53%" title="Generate Code (.py and .ipynb)">2</span><span class="pin" style="left:93%;top:59.5%" title="Run on the compute cluster">3</span><span class="pin" style="left:93%;top:72%" title="Notebook to canvas">4</span><span class="pin" style="left:93%;top:84%" title="Simulation files">5</span></div><figcaption>Flow Designer panel</figcaption><ol class="legend"><li><span class="lnum">1</span>Open JupyterLab tab</li><li><span class="lnum">2</span>Generate Code (.py and .ipynb)</li><li><span class="lnum">3</span>Run on the compute cluster</li><li><span class="lnum">4</span>Notebook to canvas</li><li><span class="lnum">5</span>Simulation files</li></ol></figure>
+</div>
+<div class="step"><span class="sn">2.5</span><div><b>Flow Designer panel.</b> After a workflow is built, <b>Generate Code</b> writes the simulation as <code>.py</code> and <code>.ipynb</code> files. <b>Open JupyterLab Tab</b> opens them so you can run the simulation.</div></div>
+</section><section id="node"><h2><span class="hnum">3</span>Understand a node</h2>
+<p>A <b>node</b> is the basic building block of a model. Each node does one step of the modeling process: it creates a population, defines connections, adds a stimulus, runs the simulation, or analyzes the results. A workflow is a set of nodes connected together.</p>
+<div class="step"><span class="sn">3.1</span><div>The same node can be seen in three ways: as a <b>block on the canvas</b>, as its <b>schema</b> in the Node Details window, and as a <b>Python class</b> in the code.</div></div>
+<figure><div class="shot"><img src="media/node.png" alt="Three views of the same node: NW_Analysis"><span class="pin" style="left:59.4%;top:36.5%" title="Node buttons: view the code, open the node details, disable or delete the node">1</span></div><figcaption>Three views of the same node: NW_Analysis</figcaption><ol class="legend"><li><span class="lnum">1</span>Node buttons: view the code, open the node details, disable or delete the node</li></ol></figure>
+<div class="step"><span class="sn">3.2</span><div><b>Ports.</b> Input ports, on the left of the block, receive data. Output ports, on the right, send results. To pass data from one node to another, connect an output port to an input port. The label beside each port, such as <code>DICT</code>, shows the type of data it carries.</div></div>
+<div class="step"><span class="sn">3.3</span><div><b>Parameters.</b> Values you can edit, such as the number of neurons or the simulation time. Each parameter has a description, a default value and, when needed, limits on the values it accepts.</div></div>
+<div class="note"><b>Parameters can be changed by you or by the AI assistant.</b> You can edit them by hand in the node, and the assistant recognizes every parameter, so it can list and explain them, and change them from a text instruction. We highly recommend changing parameters through the assistant. For example: <i>"List the parameters of the NW_Population node and explain each one."</i> or <i>"Set the simulation time to 3000 ms and double the firing rate of the Poisson input."</i></div>
+<div class="step"><span class="sn">3.4</span><div><b>Methods.</b> What the node does when the workflow runs, and which inputs and outputs it uses.</div></div>
+<div class="tip"><b>Tip.</b> Every node describes itself in the same way, in its schema. This is what lets the AI assistant read any node, explain it, and connect nodes it has never seen before. Try asking: "Explain the NW_Analysis node, its ports and its parameters."</div>
+</section><section id="assistant"><h2><span class="hnum">4</span>Talk to the AI assistant</h2>
+<div class="step"><span class="sn">4.1</span><div>Open the assistant with the small tab on the <b>left-hand edge of the canvas</b>, about halfway down the screen (marker 1). A chat window appears.</div></div>
+<div class="two">
+<figure><div class="shot" style="max-width:260px"><img src="media/image7c.png" alt="The assistant tab"><span class="pin" style="left:5%;top:55%" title="Open the AI assistant">1</span></div><figcaption>The assistant tab</figcaption><ol class="legend"><li><span class="lnum">1</span>Open the AI assistant</li></ol></figure>
+<figure><div class="shot" style="max-width:560px"><img src="media/image8.png" alt="The AI Assistant window"><span class="pin" style="left:36%;top:3.3%" title="Chat history: a new chat starts by default; open earlier chats here if needed">1</span><span class="pin" style="left:75%;top:3.3%" title="Choose the language model">2</span><span class="pin" style="left:45%;top:92%" title="Type your instruction here">3</span><span class="pin" style="left:93%;top:88.5%" title="Send">4</span></div><figcaption>The AI Assistant window</figcaption><ol class="legend"><li><span class="lnum">1</span>Chat history: a new chat starts by default; open earlier chats here if needed</li><li><span class="lnum">2</span>Choose the language model</li><li><span class="lnum">3</span>Type your instruction here</li><li><span class="lnum">4</span>Send</li></ol></figure>
+</div>
+<div class="step"><span class="sn">4.2</span><div>Write what you want in plain language. The assistant can explain a node and its parameters, set parameters, add or remove nodes, connect them, set up an optimization, and generate the simulation code, among many other things. Talk to it as you would to a collaborator, and test its limits.</div></div>
+<div class="prompt"><div class="plabel">Example prompt 1</div><pre>Please create a spiking neural network. 4 cortical regions, each of them with E and I populations. Regions are connected by their E populations all to all.</pre><button class="copy" onclick="cp(this)">Copy</button></div>
+<div class="prompt"><div class="plabel">Example prompt 2</div><pre>Create a balanced network using the NW_ generic nodes: 2 areas, each with an excitatory and an inhibitory population of integrate-and-fire neurons (use iaf_psc_alpha, or suggest another NEST neuron model if better). Add Poisson noise to all populations.</pre><button class="copy" onclick="cp(this)">Copy</button></div>
+<div class="prompt"><div class="plabel">Example prompt 3: whole-brain model</div><pre>Build a whole-brain model using the NW_TVB_ generic nodes: load the 76-region human connectome, use the Generic2dOscillator model with Scaling coupling, record fast neural activity and BOLD, and plot the time series and the functional connectivity.</pre><button class="copy" onclick="cp(this)">Copy</button></div>
+<div class="step"><span class="sn">4.3</span><div><b>Explore and learn.</b> The assistant is also a tutor. Ask it about the nodes, the parameters and the model before or after building. Some questions to start with:</div></div>
+<div class="prompt"><div class="plabel">Explore: a node</div><pre>Explain the connectivity node. Which connection rules does it apply, and what do its parameters mean?</pre><button class="copy" onclick="cp(this)">Copy</button></div>
+<div class="prompt"><div class="plabel">Explore: alternatives</div><pre>Is it possible to connect the neurons differently? Suggest alternative connection rules for this network and explain how each would change the activity.</pre><button class="copy" onclick="cp(this)">Copy</button></div>
+<div class="prompt"><div class="plabel">Explore: the whole workflow</div><pre>Walk me through this workflow node by node: what each node does, what it receives and what it passes on.</pre><button class="copy" onclick="cp(this)">Copy</button></div>
+<div class="prompt"><div class="plabel">Explore: parameters</div><pre>Which parameters have the strongest effect on the firing rate in this model? Suggest a range to explore for each.</pre><button class="copy" onclick="cp(this)">Copy</button></div>
+<div class="prompt"><div class="plabel">Change: parameters</div><pre>Double the stimulation, make the simulation three times longer, and tell me whether I should use a new value for the I_e parameter.</pre><button class="copy" onclick="cp(this)">Copy</button></div>
+</section><section id="generic"><h2><span class="hnum">5</span>Build with generic nodes</h2>
+<p>When you start a new model, use the <b>generic nodes</b>. They cover every step of brain modeling, from network to optimization, on two simulators:</p>
+<ul class="clean"><li><b>NW_</b> nodes build spiking networks with BMTK and NEST.</li><li><b>NW_TVB_</b> nodes build mean-field whole-brain models with The Virtual Brain.</li></ul>
+<figure><div class="shot" style="max-width:800px"><img src="media/image19.png" alt="Available generic nodes, by modeling step"><span class="pin" style="left:22%;top:12%" title="NW_ nodes: spiking networks (BMTK-NEST)">1</span><span class="pin" style="left:86%;top:12%" title="NW_TVB_ nodes: whole-brain models (TVB)">2</span><span class="pin" style="left:56%;top:88%" title="NW_Optimization works with both">3</span></div><figcaption>Available generic nodes, by modeling step</figcaption><ol class="legend"><li><span class="lnum">1</span>NW_ nodes: spiking networks (BMTK-NEST)</li><li><span class="lnum">2</span>NW_TVB_ nodes: whole-brain models (TVB)</li><li><span class="lnum">3</span>NW_Optimization works with both</li></ol></figure>
+<div class="tip"><b>Tip.</b> Say it in the prompt: "build the spiking network using the NW_ generic nodes" or "build a mean-field model using the NW_TVB_ nodes". Otherwise the assistant may pick custom nodes from other projects, which can be useful later but is confusing while learning. Guide it like a very capable assistant who is new to the field.</div>
+<p>Once a whole-brain model runs, change it by asking, without touching the nodes:</p>
+<div class="prompt"><div class="plabel">Example prompt 4: change the model</div><pre>Change the model to JansenRit with SigmoidalJansenRit coupling and a conduction speed of 3 mm/ms, run it, and show me the power spectrum of the y1-y2 signal.</pre><button class="copy" onclick="cp(this)">Copy</button></div>
+<div class="step"><span class="sn">5.1</span><div><b>Reproduce the eight TVB examples.</b> Download <code>TVB_whole_brain_examples.md</code> and <code>connectivity_76.zip</code> from the <a href="https://www.dropbox.com/scl/fo/4l9fn5zrh9gpv509n2yep/AN3SFPxtr-YbC692fafnxcg?rlkey=6plyddpcbrost5nrdbe1mk1wy&st=49yia82z&dl=0" target="_blank" rel="noopener">tutorial resources folder</a>. Upload the connectome to your project working space with the paperclip button (see 7.3). Then copy the part of the .md file that describes the example you want, and paste it into the chat with a short instruction.</div></div>
+<div class="prompt"><div class="plabel">Example prompt 5: reproduce an example</div><pre>Set up the following example in this workflow using the NW_TVB_ nodes and the connectome file connectivity_76.zip uploaded to the working space, then generate the code:
+
+[paste here the text of one example from TVB_whole_brain_examples.md]</pre><button class="copy" onclick="cp(this)">Copy</button></div>
+</section><section id="run"><h2><span class="hnum">6</span>Run the simulation</h2>
+<p>There are two ways to run a workflow:</p>
+<ul class="clean"><li>The <b>pink button</b> beside the project name.</li><li><b>Recommended:</b> open the notebook and run the <code>.ipynb</code> or <code>.py</code> file.</li></ul>
+<div class="note"><b>Important.</b> After any change in the workflow, click <b>Generate Code</b> again. The canvas and the notebook are two views of the same workflow, and generating code writes your canvas changes into the notebook.</div>
+<figure><div class="shot"><img src="media/image21.png" alt="A finished workflow on the canvas: A ring of 3 neurons"><span class="pin" style="left:80%;top:43.5%" title="Generate Code after every change">1</span><span class="pin" style="left:80%;top:28.5%" title="Open JupyterLab Tab">2</span><span class="pin" style="left:7.2%;top:5.3%" title="Or run from here (pink button)">3</span></div><figcaption>A finished workflow on the canvas: A ring of 3 neurons</figcaption><ol class="legend"><li><span class="lnum">1</span>Generate Code after every change</li><li><span class="lnum">2</span>Open JupyterLab Tab</li><li><span class="lnum">3</span>Or run from here (pink button)</li></ol></figure>
+<div class="step"><span class="sn">6.1</span><div>The first time you open JupyterLab, sign in with the credentials shown below.</div></div>
+<figure><div class="shot" style="max-width:760px"><img src="media/image20.png" alt="JupyterHub sign-in"><span class="pin" style="left:77%;top:63.5%" title="Username">1</span><span class="pin" style="left:77%;top:71%" title="Password">2</span><span class="pin" style="left:77%;top:78%" title="Sign in">3</span></div><figcaption>JupyterHub sign-in</figcaption><ol class="legend"><li><span class="lnum">1</span>Username</li><li><span class="lnum">2</span>Password</li><li><span class="lnum">3</span>Sign in</li></ol></figure>
+<div class="step"><span class="sn">6.2</span><div>Open <code>workflow.ipynb</code>. It contains the Python code of your workflow, written with the Neuro-Workflow library. The code always follows the same four steps: create the nodes, configure them, connect them, and execute the workflow. Run the cells from the top.</div></div>
+<div class="three">
+<figure><div class="shot" style="max-width:420px"><img src="media/image22.png" alt="Step A: import and create"><span class="pin" style="left:5%;top:46%" title="Import the nodes">1</span><span class="pin" style="left:5%;top:74%" title="Create the workflow builder">2</span><span class="pin" style="left:5%;top:92%" title="Create a node">3</span></div><figcaption>Step A: import and create</figcaption><ol class="legend"><li><span class="lnum">1</span>Import the nodes</li><li><span class="lnum">2</span>Create the workflow builder</li><li><span class="lnum">3</span>Create a node</li></ol></figure>
+<figure><div class="shot" style="max-width:420px"><img src="media/image23.png" alt="Step B: configure"><span class="pin" style="left:4%;top:55%" title="Configure each node with its parameters">1</span></div><figcaption>Step B: configure</figcaption><ol class="legend"><li><span class="lnum">1</span>Configure each node with its parameters</li></ol></figure>
+<figure><div class="shot" style="max-width:420px"><img src="media/image24.png" alt="Step C: connect and execute"><span class="pin" style="left:8%;top:20%" title="Add nodes to the workflow">1</span><span class="pin" style="left:8%;top:40%" title="Connect output ports to input ports">2</span><span class="pin" style="left:8%;top:51%" title="Build the workflow">3</span><span class="pin" style="left:8%;top:66%" title="Execute it">4</span></div><figcaption>Step C: connect and execute</figcaption><ol class="legend"><li><span class="lnum">1</span>Add nodes to the workflow</li><li><span class="lnum">2</span>Connect output ports to input ports</li><li><span class="lnum">3</span>Build the workflow</li><li><span class="lnum">4</span>Execute it</li></ol></figure>
+</div>
+</section><section id="custom"><h2><span class="hnum">7</span>Bring your own code as custom nodes</h2>
+<p>You can turn your own code, or an existing published model, into nodes and a workflow. The <b>notebook agent</b> does this for you inside a Jupyter notebook. The example below uses the <i>Game of Pong</i> simulation from the NEST website; download <code>test_nest_pong_example_files.zip</code> from the <a href="https://www.dropbox.com/scl/fo/4l9fn5zrh9gpv509n2yep/AN3SFPxtr-YbC692fafnxcg?rlkey=6plyddpcbrost5nrdbe1mk1wy&st=49yia82z&dl=0" target="_blank" rel="noopener">tutorial resources folder</a> and unzip it before uploading.</p>
+<div class="step"><span class="sn">7.1</span><div>In JupyterLab, right-click the file browser and choose <b>New Notebook</b>.</div></div>
+<figure><div class="shot" style="max-width:380px"><img src="media/image25.png" alt="Create a new notebook"><span class="pin" style="left:93%;top:74%" title="New Notebook">1</span></div><figcaption>Create a new notebook</figcaption><ol class="legend"><li><span class="lnum">1</span>New Notebook</li></ol></figure>
+<div class="step"><span class="sn">7.2</span><div>In the new <code>Untitled.ipynb</code>, run these two cells to start the chat panel:</div></div>
+<div class="prompt"><div class="plabel">Cell 1</div><pre>%load_ext neuroworkflow.agent</pre><button class="copy" onclick="cp(this)">Copy</button></div>
+<div class="prompt"><div class="plabel">Cell 2</div><pre>from neuroworkflow.agent import ChatPanel
+ChatPanel()</pre><button class="copy" onclick="cp(this)">Copy</button></div>
+<figure><div class="shot"><img src="media/image26.png" alt="Starting the notebook agent"><span class="pin" style="left:29%;top:73%" title="Your new notebook">1</span><span class="pin" style="left:37%;top:41%" title="Cell 1">2</span><span class="pin" style="left:37%;top:55%" title="Cell 2">3</span></div><figcaption>Starting the notebook agent</figcaption><ol class="legend"><li><span class="lnum">1</span>Your new notebook</li><li><span class="lnum">2</span>Cell 1</li><li><span class="lnum">3</span>Cell 2</li></ol></figure>
+<div class="step"><span class="sn">7.3</span><div>Upload the source files. Back on the canvas, click the <b>paperclip</b> beside the project name, then <b>Choose files</b>.</div></div>
+<figure><div class="shot"><img src="media/image27.png" alt="Upload data to the project"><span class="pin" style="left:36.5%;top:23%" title="Upload data (paperclip)">1</span><span class="pin" style="left:72%;top:37.5%" title="Choose files">2</span></div><figcaption>Upload data to the project</figcaption><ol class="legend"><li><span class="lnum">1</span>Upload data (paperclip)</li><li><span class="lnum">2</span>Choose files</li></ol></figure>
+<div class="step"><span class="sn">7.4</span><div>Check the list of files ready to upload, then click <b>Upload</b>.</div></div>
+<figure><div class="shot" style="max-width:380px"><img src="media/image28.png" alt="Upload the selected files"><span class="pin" style="left:90%;top:42%" title="Files ready to upload">1</span><span class="pin" style="left:96%;top:92.5%" title="Upload">2</span></div><figcaption>Upload the selected files</figcaption><ol class="legend"><li><span class="lnum">1</span>Files ready to upload</li><li><span class="lnum">2</span>Upload</li></ol></figure>
+<div class="step"><span class="sn">7.5</span><div>The files land in the project folder. Keep them tidy: create a folder, for example <code>game_pong</code>, and move the files into it.</div></div>
+<figure><div class="shot" style="max-width:520px"><img src="media/image29.png" alt="Organize the files in a folder"><span class="pin" style="left:29.5%;top:22.5%" title="New folder">1</span><span class="pin" style="left:70%;top:50%" title="Your folder with the source files">2</span></div><figcaption>Organize the files in a folder</figcaption><ol class="legend"><li><span class="lnum">1</span>New folder</li><li><span class="lnum">2</span>Your folder with the source files</li></ol></figure>
+<div class="step"><span class="sn">7.6</span><div>Ask the notebook agent to build nodes and a workflow from the code. Besides code, you can give it papers, links and repositories: anything that gives it the right context.</div></div>
+<div class="prompt"><div class="plabel">Example prompt</div><pre>Look in the source code, find the main Python file(s), analyze the code, and propose the nodes to build. Ask me to confirm the breakdown before you write anything. Save the nodes and create a workflow in the current working space. Please use the create_node skill available in neuro-workflow. Expose in the nodes as many parameters as you find in the source code, so they can be configurable.</pre><button class="copy" onclick="cp(this)">Copy</button></div>
+<div class="note"><b>Important.</b> Two sentences in this prompt are essential. First, ask the agent to use the <b>create_node skill</b> available in Neuro-Workflow: it makes the agent build the nodes in the correct Neuro-Workflow format. Second, ask it to <b>expose as many parameters as possible</b> from the source code. Only the parameters a node exposes can later be read, explained and changed by the AI assistant, or explored by an optimization. Values left hidden inside the code cannot be configured.</div>
+<figure><div class="shot"><img src="media/image30b.png" alt="The notebook agent at work"><span class="pin" style="left:19.8%;top:63%" title="Type the instruction">1</span><span class="pin" style="left:99%;top:59%" title="Send">2</span><span class="pin" style="left:99%;top:74.5%" title="Choose the model">3</span><span class="pin" style="left:19.4%;top:82%" title="Approve tool calls when asked">4</span></div><figcaption>The notebook agent at work</figcaption><ol class="legend"><li><span class="lnum">1</span>Type the instruction</li><li><span class="lnum">2</span>Send</li><li><span class="lnum">3</span>Choose the model</li><li><span class="lnum">4</span>Approve tool calls when asked</li></ol></figure>
+<div class="step"><span class="sn">7.7</span><div>The result is a workflow made of <b>custom nodes</b>, created automatically on the canvas. Run it as in section 6.</div></div>
+<figure><div class="shot"><img src="media/image31.png" alt="Game of Pong rebuilt as a Neuro-Workflow workflow"><span class="pin" style="left:40%;top:32%" title="Custom nodes created from your code">1</span><span class="pin" style="left:83%;top:42%" title="Results, such as figures, appear on the node">2</span></div><figcaption>Game of Pong rebuilt as a Neuro-Workflow workflow</figcaption><ol class="legend"><li><span class="lnum">1</span>Custom nodes created from your code</li><li><span class="lnum">2</span>Results, such as figures, appear on the node</li></ol></figure>
+</section><section id="optimize"><h2><span class="hnum">8</span>Optimize a model</h2>
+<p>An <b>optimization</b> searches automatically for the parameter values that bring your model to a target, for example a firing rate within a given range. In Neuro-Workflow the whole optimization is a single node, <b>NW_Optimization</b>, which works with any workflow, spiking or whole-brain.</p>
+<div class="note"><b>How it works.</b> The optimization explores <b>parameters</b>: for each chosen parameter of any node, it tries different values within the range you define (low to high). It judges each try by its <b>objectives</b>, which are values read from the <b>output ports</b> of the nodes, for example the firing rate produced by an analysis node, and the target each must reach. Because every node describes its parameters and output ports in the same way, any workflow can be optimized.</div>
+<div class="step"><span class="sn">8.1</span><div>Add the <b>NW_Optimization</b> node to the canvas, by hand from the <b>Optimization</b> category of the Nodes panel, or by asking the assistant. It does not need to be connected to the other nodes: it works on the whole workflow.</div></div>
+<figure><div class="shot"><img src="media/opt1.png" alt="The NW_Optimization node in a workflow"><span class="pin" style="left:57%;top:40.5%" title="The NW_Optimization node on the canvas">1</span><span class="pin" style="left:38.6%;top:57.5%" title="TUNE tag: this node has parameters being explored">2</span><span class="pin" style="left:75.8%;top:44%" title="TARGET tag: this node gives the output used as an objective">3</span><span class="pin" style="left:79%;top:53.4%" title="Open JupyterLab Tab">4</span><span class="pin" style="left:79%;top:57.5%" title="Generate Code: writes the optimization code">5</span></div><figcaption>The NW_Optimization node in a workflow</figcaption><ol class="legend"><li><span class="lnum">1</span>The NW_Optimization node on the canvas</li><li><span class="lnum">2</span>TUNE tag: this node has parameters being explored</li><li><span class="lnum">3</span>TARGET tag: this node gives the output used as an objective</li><li><span class="lnum">4</span>Open JupyterLab Tab</li><li><span class="lnum">5</span>Generate Code: writes the optimization code</li></ol></figure>
+<div class="step"><span class="sn">8.2</span><div><b>Configure it by talking to the assistant (recommended).</b> Tell it which parameters to explore, within which ranges, and which target the model should reach.</div></div>
+<div class="prompt"><div class="plabel">Example prompt: configure an optimization</div><pre>Set up an optimization for this workflow: explore the I_e parameter of neuron1 between 200 and 300 pA so that the firing rate of neuron1 stays between 43 and 50 Hz. Use the CMA-ES algorithm with a population of 16 and 20 generations.</pre><button class="copy" onclick="cp(this)">Copy</button></div>
+<div class="prompt"><div class="plabel">Example prompt: ask for advice</div><pre>Which parameters would you optimize to bring the firing rate of neuron1 to about 45 Hz, and within which ranges?</pre><button class="copy" onclick="cp(this)">Copy</button></div>
+<div class="step"><span class="sn">8.3</span><div><b>Or configure it by hand.</b> Open the optimization panel with the green button on the node. The panel has three parts: <b>How to search</b> (the algorithm, the population size, the number of generations and the results folder), <b>Parameters to explore</b> (node, parameter, low and high values), and <b>Objectives</b> (the output to measure, the goal and its range).</div></div>
+<figure><div class="shot"><img src="media/opt2.png" alt="The optimization panel"><span class="pin" style="left:8.5%;top:38.4%" title="Open the optimization panel (green button)">1</span><span class="pin" style="left:47.5%;top:24.5%" title="How to search">2</span><span class="pin" style="left:50.5%;top:46.6%" title="Parameters to explore">3</span><span class="pin" style="left:82%;top:75.7%" title="Add a parameter">4</span><span class="pin" style="left:46%;top:81.5%" title="Objectives">5</span><span class="pin" style="left:98.2%;top:96.1%" title="Add an objective">6</span></div><figcaption>The optimization panel</figcaption><ol class="legend"><li><span class="lnum">1</span>Open the optimization panel (green button)</li><li><span class="lnum">2</span>How to search</li><li><span class="lnum">3</span>Parameters to explore</li><li><span class="lnum">4</span>Add a parameter</li><li><span class="lnum">5</span>Objectives</li><li><span class="lnum">6</span>Add an objective</li></ol></figure>
+<figure><div class="shot" style="max-width:820px"><img src="media/opt3.png" alt="A complete study: one parameter, one objective, CMA-ES"><span class="pin" style="left:1.8%;top:20.7%" title="Search algorithm, for example cmaes or nsga2">1</span><span class="pin" style="left:37.5%;top:20.7%" title="Population size and number of generations">2</span><span class="pin" style="left:34%;top:36.2%" title="Budget: the maximum number of simulations">3</span><span class="pin" style="left:48.5%;top:52.6%" title="Range to explore for a parameter (low, high)">4</span><span class="pin" style="left:60%;top:80.5%" title="Goal for a measured output, for example in_range">5</span><span class="pin" style="left:29%;top:94%" title="Summary of the study">6</span></div><figcaption>A complete study: one parameter, one objective, CMA-ES</figcaption><ol class="legend"><li><span class="lnum">1</span>Search algorithm, for example cmaes or nsga2</li><li><span class="lnum">2</span>Population size and number of generations</li><li><span class="lnum">3</span>Budget: the maximum number of simulations</li><li><span class="lnum">4</span>Range to explore for a parameter (low, high)</li><li><span class="lnum">5</span>Goal for a measured output, for example in_range</li><li><span class="lnum">6</span>Summary of the study</li></ol></figure>
+<div class="tip"><b>Tip.</b> Use CMA-ES when you have one objective, and NSGA-II when several objectives must be met at the same time, for example the firing rates of two populations. The <b>budget</b> line shows the maximum number of simulations the study will run: population size times generations.</div>
+<div class="step"><span class="sn">8.4</span><div><b>Run it.</b> Click <b>Generate Code</b>. With an optimization node in the workflow, the code is no longer a single simulation but an optimization: when you run the notebook, it runs the simulation many times, trying new parameter values at each generation, so it can take a while. The results are saved in the results folder of the study.</div></div>
+<div class="step"><span class="sn">8.5</span><div><b>Switch between optimization and simulation.</b> Use the <b>Disable</b> button on the NW_Optimization node to turn it off. With the node disabled, Generate Code writes the normal simulation code of your workflow again. With it enabled, the code is written specifically for the optimization.</div></div>
+<div class="note"><b>Important.</b> Both kinds of code are saved with the same names, <code>workflow.py</code> and <code>workflow.ipynb</code>, so each Generate Code <b>overwrites</b> the previous files. To keep a version, rename it in JupyterLab before generating again, for example <code>workflow_optimization.ipynb</code> or <code>workflow_simulation.ipynb</code>.</div>
+<div class="note"><b>Important.</b> Before setting objectives, run the workflow once. Some output names are only known after a first run, and a wrong name is reported in the log of the baseline run together with the available ones. The assistant can help you find the right names.</div>
+</section><section id="local"><h2><span class="hnum">9</span>Run your project on your own computer</h2><div class="md"><p>You built a workflow in NeuroWorkflow. Now you’ll run it on your
+laptop. This takes 6 steps.</p>
+
+<h3 id="step-1.-download-your-project-ask-the-notebook-agent">Step 1.
+Download your project (ask the notebook agent)</h3>
+<p>Open your project’s notebook in JupyterLab and paste this into the
+<strong>notebook agent</strong> chat:</p>
+<blockquote>
+<p>Zip only my project files into <code>my_project.zip</code> in this
+project folder so I can download them: <code>workflow.py</code> and
+<code>workflow.ipynb</code> (with cell outputs cleared), plus every data
+file the workflow reads (for example <code>connectivity_76.zip</code>)
+and any helper Python files my custom nodes import. Do not include any
+node files, the <code>nodes/</code> folder, the neuroworkflow library,
+or the <code>results/</code> folder.</p>
+</blockquote>
+<p>When the agent is done, right-click <code>my_project.zip</code> in
+the JupyterLab file browser → <strong>Download</strong>. Unzip it on
+your computer. You now have a folder <code>my_project/</code>.</p>
+<blockquote>
+<p><strong>Check the data files.</strong> If your workflow reads files
+from the working space, such as the TVB connectome
+<code>connectivity_76.zip</code>, they must be inside
+<code>my_project/</code>, next to <code>workflow.py</code>. Otherwise
+the workflow will stop with a “file not found” error.</p>
+</blockquote>
+<blockquote>
+<p><strong>What are generic and custom nodes?</strong> <strong>Generic
+nodes</strong> come with NeuroWorkflow and get installed in Step 2.
+They’re the standard building blocks such as <code>NW_Population</code>,
+<code>NW_Connectivity</code>, <code>NW_SimConfig</code> and
+<code>NW_Analysis</code>. <strong>Custom nodes</strong> were written by
+you, your group, or another user. They aren’t in your project download
+and don’t get installed, so if your workflow uses any, you’ll get them
+yourself in Step 5.</p>
+</blockquote>
+
+<h3 id="step-2.-install-neuroworkflow">Step 2. Install
+NeuroWorkflow</h3>
+<p>Use the Python environment where your simulator (NEST or TVB) is
+already installed. Activate it first, then run:</p>
+<p><strong>2a. NeuroWorkflow</strong> (the API and the generic
+nodes):</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a target="_blank" rel="noopener" href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;git+https://github.com/oist/neuro-workflow.git&quot;</span></span></code></pre></div>
+<p><strong>2b. Simulator: only what your workflow uses.</strong></p>
+<ul>
+<li><strong>Spiking networks:</strong> your workflow uses
+<code>NW_</code> nodes such as <code>NW_Population</code>,
+<code>NW_Connectivity</code> and <code>NW_SimConfig</code>. It needs
+<strong>NEST</strong> and <strong>BMTK</strong>:
+<ul>
+<li>NEST: if you don’t have it, follow the <a
+href="https://nest-simulator.readthedocs.io/en/stable/installation/">NEST
+installation guide</a>. <code>pip install nest-simulator</code> works
+only on Linux and macOS 15 or newer; on Windows or older macOS, install
+NEST with conda:
+<code>conda install -c conda-forge nest-simulator</code>.</li>
+<li>BMTK: <code>pip install bmtk "pandas&lt;2.3"</code> (BMTK does not
+work yet with pandas 3).</li>
+</ul></li>
+<li><strong>Whole-brain models:</strong> your workflow uses
+<code>NW_TVB_</code> nodes. It needs <strong>TVB</strong>:
+<code>pip install tvb-library tvb-data</code></li>
+</ul>
+<p><strong>2c. Optimization: only if your workflow has an
+<code>NW_Optimization</code> node.</strong></p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a target="_blank" rel="noopener" href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install optuna cmaes</span></code></pre></div>
+<p><strong>2d. Check the installation:</strong></p>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a target="_blank" rel="noopener" href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-c</span> <span class="st">&quot;import neuroworkflow; print(&#39;NeuroWorkflow OK&#39;)&quot;</span></span></code></pre></div>
+<blockquote>
+<p>If you use the notebook (<code>workflow.ipynb</code>), also run
+<code>pip install jupyterlab</code>.</p>
+</blockquote>
+
+<h3 id="step-3.-point-the-imports-to-the-installed-generic-nodes">Step
+3. Point the imports to the installed generic nodes</h3>
+<p>Open <code>my_project/workflow.py</code> in a text editor. Near the
+top you’ll see lines like:</p>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a target="_blank" rel="noopener" href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nodes.network.NW_Population <span class="im">import</span> NW_Population</span>
+<span id="cb4-2"><a target="_blank" rel="noopener" href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nodes.simulation.NW_SimConfig <span class="im">import</span> NW_SimConfig</span></code></pre></div>
+<p>On the NeuroWorkflow server the nodes live in a folder called
+<code>nodes</code>. On your computer the generic nodes are inside the
+installed <code>neuroworkflow</code> package, so add
+<code>neuroworkflow.</code> in front:</p>
+<div class="sourceCode" id="cb5"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a target="_blank" rel="noopener" href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> neuroworkflow.nodes.network.NW_Population <span class="im">import</span> NW_Population</span>
+<span id="cb5-2"><a target="_blank" rel="noopener" href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> neuroworkflow.nodes.simulation.NW_SimConfig <span class="im">import</span> NW_SimConfig</span></code></pre></div>
+<p>Do this for <strong>every</strong> <code>from nodes....</code> line.
+If one of them turns out to be a custom node, you’ll find out in Step
+4.</p>
+<p>Leave the lines <code>from neuroworkflow.core...</code> and
+<code>from neuroworkflow.optimization...</code> as they are.</p>
+
+<h3 id="step-4.-run-your-workflow">Step 4. Run your workflow</h3>
+<p>In the terminal:</p>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a target="_blank" rel="noopener" href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> my_project</span>
+<span id="cb6-2"><a target="_blank" rel="noopener" href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> workflow.py</span></code></pre></div>
+<p><strong>If it runs</strong>, you’re done: your workflow uses only
+generic nodes. Your results (figures, spike data, optimization runs) are
+saved in <code>my_project/results/</code>.</p>
+<p><strong>If it stops with an error like this:</strong></p>
+<pre><code>ModuleNotFoundError: No module named &#39;neuroworkflow.nodes.analysis.MyCustomNode&#39;</code></pre>
+<p>then <code>MyCustomNode</code> is not a generic node: it’s a
+<strong>custom node</strong>, in the category <code>analysis</code>. Go
+to Step 5.</p>
+
+<h3 id="step-5.-add-your-custom-node">Step 5. Add your custom node</h3>
+<p>Do this for each custom node. The example uses
+<code>MyCustomNode</code> in the <code>analysis</code> category; use
+your node’s real name and category.</p>
+<p><strong>5a. Get the node’s code from the canvas.</strong> Open your
+workflow in NeuroWorkflow and find the custom node on the canvas. Click
+its orange <strong><code>&lt;&gt;</code></strong> button: this opens the
+node’s code. Select all of it, copy it, and paste it into a new file on
+your computer called <code>MyCustomNode.py</code>. The file name must
+match the node’s class name exactly, including capital letters.</p>
+<p>Can’t open the code? Ask your instructor for the file.</p>
+<p><strong>Does the node use other files?</strong> Look at the
+<code>import</code> lines at the top of the node’s code. If it imports
+files from your project (for example <code>from pong import ...</code>
+or <code>import networks</code>), those files must also be on your
+computer, in <code>my_project/</code> next to <code>workflow.py</code>.
+If they weren’t in your zip, download them from the project folder in
+JupyterLab (right-click → <strong>Download</strong>).</p>
+<p><strong>5b. Put it in a <code>nodes/</code> folder inside your
+project</strong>, in a subfolder named after its category. Also create
+two <strong>empty</strong> files called <code>__init__.py</code>, which
+tell Python these folders contain code:</p>
+<pre><code>my_project/
+├── workflow.py
+└── nodes/
+    ├── __init__.py              ← empty file
+    └── analysis/                ← the node&#39;s category
+        ├── __init__.py          ← empty file
+        └── MyCustomNode.py      ← the code from 5a</code></pre>
+<p><strong>5c. Import it from your local folder.</strong> In
+<code>workflow.py</code>, remove the <code>neuroworkflow.</code> you
+added in Step 3 for <strong>this node only</strong>:</p>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a target="_blank" rel="noopener" href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nodes.analysis.MyCustomNode <span class="im">import</span> MyCustomNode</span></code></pre></div>
+<p><strong>5d. Tell Python where your <code>nodes/</code> folder
+is.</strong> You only need to do this once. In <code>workflow.py</code>,
+find this line:</p>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a target="_blank" rel="noopener" href="#cb10-1" aria-hidden="true" tabindex="-1"></a>sys.path.append(<span class="st">&#39;../../&#39;</span>)</span></code></pre></div>
+<p>and replace it with:</p>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a target="_blank" rel="noopener" href="#cb11-1" aria-hidden="true" tabindex="-1"></a>sys.path.append(os.path.dirname(os.path.abspath(<span class="va">__file__</span>)))</span></code></pre></div>
+<p>This adds the folder that contains <code>workflow.py</code> to the
+places Python searches. Python then finds the <code>nodes/</code> folder
+that’s next to <code>workflow.py</code>.</p>
+
+<h3 id="step-6.-run-again">Step 6. Run again</h3>
+<div class="sourceCode" id="cb12"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb12-1"><a target="_blank" rel="noopener" href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> workflow.py</span></code></pre></div>
+<p>If it stops on another custom node, repeat Step 5 for that node.
+Other errors you might see:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Error</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>No module named 'nodes'</code></td>
+<td>Check Step 5b (the <code>nodes/</code> folder and both
+<code>__init__.py</code> files) and Step 5d (<code>sys.path</code>
+line).</td>
+</tr>
+<tr>
+<td><code>No module named 'nodes.analysis.MyCustomNode'</code></td>
+<td>The file name or folder doesn’t match the import. Check spelling and
+capital letters.</td>
+</tr>
+<tr>
+<td><code>No module named 'nest'</code> / <code>'tvb'</code></td>
+<td>You’re not in the environment where your simulator is installed:
+activate it (Step 2).</td>
+</tr>
+<tr>
+<td><code>No module named 'bmtk'</code> / <code>'optuna'</code> / …</td>
+<td>Install that package: <code>pip install &lt;name&gt;</code> (Steps
+2b and 2c).</td>
+</tr>
+<tr>
+<td><code>No module named 'pong'</code> (or another file of your
+project)</td>
+<td>A custom node needs a helper file: copy it next to
+<code>workflow.py</code> (Step 5a).</td>
+</tr>
+<tr>
+<td><code>FileNotFoundError</code> / <code>No such file</code></td>
+<td>A data file is missing: copy it into <code>my_project/</code> (Step
+1).</td>
+</tr>
+<tr>
+<td>An error mentioning <code>pandas</code> while BMTK loads</td>
+<td>Run <code>pip install "pandas&lt;2.3"</code> (Step 2b).</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Prefer the notebook?</strong> Run <code>jupyter lab</code>,
+open <code>workflow.ipynb</code>, make the same import changes (Steps 3
+and 5) in its first code cell, and run all cells. In a notebook, use
+<code>sys.path.append(os.getcwd())</code> instead of the line in Step
+5d.</p>
+
+<h4 id="quick-summary">Quick summary</h4>
+<ol type="1">
+<li>Ask the notebook agent to zip your project files
+(<code>workflow.py</code>, <code>workflow.ipynb</code>, data files and
+helper files), then download the zip.</li>
+<li>In your simulator’s environment, <code>pip install</code>
+NeuroWorkflow (it includes the generic nodes). Add NEST + BMTK (with
+<code>pandas&lt;2.3</code>) for <code>NW_</code> spiking nodes, TVB for
+<code>NW_TVB_</code> nodes, and optuna + cmaes for
+<code>NW_Optimization</code>.</li>
+<li>Change every <code>from nodes.</code> to
+<code>from neuroworkflow.nodes.</code>.</li>
+<li>Run <code>python workflow.py</code>.</li>
+<li>If a node isn’t found, it’s a custom node: open its code with the
+orange <code>&lt;&gt;</code> button on the canvas, copy and paste it
+into <code>nodes/&lt;category&gt;/&lt;NodeName&gt;.py</code> next to
+<code>workflow.py</code>, change its import back to
+<code>from nodes.</code>, and fix the <code>sys.path</code> line. Copy
+any helper files it imports too.</li>
+<li>Run again until it works.</li>
+</ol>
+</div></section>
+</main></div>
+<script>
+function cp(b){const t=b.parentElement.querySelector('pre').innerText;navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)}).catch(()=>{});}
+const links=[...document.querySelectorAll('nav a')];const obs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){links.forEach(l=>l.classList.toggle('on',l.getAttribute('href')==='#'+e.target.id))}}),{rootMargin:'-40% 0px -55% 0px'});document.querySelectorAll('section').forEach(s=>obs.observe(s));
+</script></body></html>
