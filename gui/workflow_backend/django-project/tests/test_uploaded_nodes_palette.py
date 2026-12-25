@@ -211,6 +211,37 @@ def test_upload_roundtrip_includes_class_and_category_label(
     assert probe["category_key"] == "analysis"
 
 
+def test_upload_without_py_suffix_is_private_unreviewed(
+    auth_client, user_alice, tmp_path, settings
+):
+    _media(settings, tmp_path)
+    client = auth_client(user_alice)
+    source = _VALID_NODE_SOURCE.replace("PaletteProbeNode", "MyNode")
+    source = source + "\n# unique upload " + user_alice.username + "\n"
+    upload = SimpleUploadedFile(
+        "MyNode.py",
+        source.encode("utf-8"),
+        content_type="text/x-python",
+    )
+    resp = client.post(
+        reverse("box:python-file-upload"),
+        {
+            "file": upload,
+            "name": "MyNode",
+            "category": "analysis",
+        },
+        format="multipart",
+    )
+    assert resp.status_code == 201, resp.content
+    body = resp.json()
+    assert body["name"] == "MyNode.py"
+    row = PythonFile.objects.get(pk=body["id"])
+    assert row.name == "MyNode.py"
+    assert row.status == PythonFile.Status.PRIVATE
+    assert row.review_status == PythonFile.ReviewStatus.UNREVIEWED
+    assert row.uploaded_by_id == user_alice.id
+
+
 def test_owner_unanalyzed_leftover_classes_stub_bob_cannot_see(
     auth_client, user_alice, user_bob, tmp_path, settings
 ):

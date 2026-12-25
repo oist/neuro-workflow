@@ -99,3 +99,53 @@ def test_copy_rejects_invalid_and_colliding_names(
         format="json",
     )
     assert clash.status_code == 400
+
+
+def test_copy_rejects_unsynced_disk_collision(
+    auth_client, user_alice, tmp_path, settings
+):
+    _make_source(user_alice, tmp_path, settings)
+    root = tmp_path / "nodes"
+    (root / "network" / "NW_FooDisk.py").write_text("# unsynced\n")
+    resp = auth_client(user_alice).post(
+        reverse("box:python-file-copy"),
+        {"source_filename": "NW_Foo.py", "target_filename": "NW_FooDisk"},
+        format="json",
+    )
+    assert resp.status_code == 400
+    assert "already exists" in resp.json()["error"]
+
+
+def test_file_ids_copy_renames_class(auth_client, user_alice, tmp_path, settings):
+    node = _make_source(user_alice, tmp_path, settings)
+    resp = auth_client(user_alice).post(
+        reverse("box:python-file-copy"),
+        {"file_ids": [str(node.id)]},
+        format="json",
+    )
+    assert resp.status_code == 201, resp.content
+    copied = PythonFile.objects.get(name="NW_FooCopy.py", uploaded_by=user_alice)
+    assert "class NW_FooCopy" in copied.file_content
+    assert copied.status == PythonFile.Status.PRIVATE
+    assert copied.review_status == PythonFile.ReviewStatus.UNREVIEWED
+    node.refresh_from_db()
+    assert "class NW_Foo(" in node.file_content
+
+
+def test_copy_uses_disk_code_when_it_differs(
+    auth_client, user_alice, tmp_path, settings
+):
+    node = _make_source(user_alice, tmp_path, settings)
+    root = tmp_path / "nodes"
+    disk_code = _SOURCE + "\n# disk edit\n"
+    (root / "network" / "NW_Foo.py").write_text(disk_code)
+    resp = auth_client(user_alice).post(
+        reverse("box:python-file-copy"),
+        {"source_filename": "NW_Foo.py", "target_filename": "NW_FooDiskCopy"},
+        format="json",
+    )
+    assert resp.status_code == 201, resp.content
+    copied = PythonFile.objects.get(name="NW_FooDiskCopy.py", uploaded_by=user_alice)
+    assert "# disk edit" in copied.file_content
+    node.refresh_from_db()
+    assert node.file_content == _SOURCE

@@ -69,6 +69,8 @@ class PythonFileService:
         # Decide file name
         if not name:
             name = file.name
+        if not str(name).endswith(".py"):
+            name = f"{name}.py"
 
         if existing_file is not None:
             same_owner = (

@@ -345,10 +345,19 @@ const SideBoxArea: React.FC<SidebarProps> = ({ nodes, isLoading = false, error, 
 
       if (response.ok) {
         const result = await response.json();
+        const added = result.added ?? 0;
+        const skipped = result.skipped ?? 0;
+        const errors = result.errors ?? 0;
+        const firstError = result.files?.errors?.[0];
+        const firstErrorText =
+          firstError?.error || firstError?.filename || "Unknown sync error";
         toast({
-          title: "Sync Completed",
-          description: result.message || "Node data synchronized successfully",
-          status: "success",
+          title: errors > 0 ? "Sync finished with errors" : "Sync Completed",
+          description:
+            errors > 0
+              ? `Added ${added}, skipped ${skipped}, errors ${errors}. ${firstErrorText}`
+              : `Added ${added}, skipped ${skipped}, errors ${errors}.`,
+          status: errors > 0 ? "error" : "success",
           duration: 4000,
           isClosable: true,
         });
@@ -750,7 +759,7 @@ const SideBoxArea: React.FC<SidebarProps> = ({ nodes, isLoading = false, error, 
                       />
                     </Tooltip>
                     <Tooltip
-                      label="Scan the shared nodes folders and add new files or update changed ones in the database. Private owner nodes stay private."
+                      label="Any signed-in user can scan this space's node folders, add new files, and update changed ones. Private owner nodes stay private."
                       hasArrow
                       placement="bottom"
                       bg={tooltipBg}
