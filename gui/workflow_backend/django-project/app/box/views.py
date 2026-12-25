@@ -687,16 +687,46 @@ class PythonFileCopyView(APIView):
             if not target_filename.endswith(".py"):
                 target_filename = f"{target_filename}.py"
 
-            # Check if a file with the same name already exists
-            if PythonFile.objects.filter(name=target_filename, is_active=True).exists():
+            new_class_name = self._class_name_from_filename(target_filename)
+            if not new_class_name:
+                return Response(
+                    {
+                        "error": (
+                            "Target name must be a valid Python class/file name "
+                            "(letters, digits and _, starting with a letter)."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            tenant = get_user_tenant(request.user)
+            if PythonFile.objects.filter(
+                name=target_filename,
+                category=original_file.category,
+                tenant__in=tenant_query_values(tenant),
+                is_active=True,
+            ).exists():
                 return Response(
                     {"error": f"Target file '{target_filename}' already exists"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+            original_class_names = list((original_file.node_classes or {}).keys())
+            if len(original_class_names) != 1:
+                return Response(
+                    {
+                        "error": (
+                            "Copy requires the source file to define exactly one node class."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
             # Copy the source code and update the class name
             updated_content = self._update_class_names_in_code(
-                original_file.file_content or "", target_filename
+                original_file.file_content or "",
+                target_filename,
+                original_class_names[0],
             )
 
             # Also updated node_classes (class names changed based on the new filenames)
@@ -727,7 +757,7 @@ class PythonFileCopyView(APIView):
                     len(updated_content.encode("utf-8")) if updated_content else 0
                 ),
                 file_hash=unique_hash,
-                tenant=get_user_tenant(request.user),
+                tenant=tenant,
                 status=PythonFile.Status.PRIVATE,
                 review_status=PythonFile.ReviewStatus.UNREVIEWED,
             )
@@ -744,9 +774,11 @@ class PythonFileCopyView(APIView):
                     logger.warning(f"Could not create file for {target_filename}: {e}")
 
             copied_file.save()
-            PythonFileService()._persist_node_file(
+            file_service = PythonFileService()
+            file_service._persist_node_file(
                 copied_file, copied_file.file_content or ""
             )
+            file_service._analyze_file(copied_file)
 
             # Serializer for the response
             serializer = PythonFileSerializer(copied_file, context={"request": request})
@@ -767,49 +799,54 @@ class PythonFileCopyView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
-    def _update_class_names_in_code(self, source_code, target_filename):
-        """Update class names in source code based on filenames"""
+    def _class_name_from_filename(self, target_filename):
+        """Keep NW_* identifiers; only PascalCase snake/kebab names."""
+        base_name = os.path.splitext(os.path.basename(target_filename))[0]
+        if _CLASS_NAME_RE.match(base_name):
+            return base_name
+        class_name = "".join(
+            word[:1].upper() + word[1:]
+            for word in re.split(r"[_\-]", base_name)
+            if word
+        )
+        if _CLASS_NAME_RE.match(class_name):
+            return class_name
+        return None
+
+    def _update_class_names_in_code(
+        self, source_code, target_filename, original_class_name=None
+    ):
+        """Rename the source node class to the class implied by the new file name."""
         if not source_code:
             return source_code
 
-        # Create the base class name by removing the extension from the target file name
-        base_name = os.path.splitext(target_filename)[0]
+        class_name = self._class_name_from_filename(target_filename)
+        if not class_name:
+            return source_code
 
-        # Convert filenames to PascalCase class names
-        # Example: "my_node.py" -> "MyNode", "test-node.py" -> "TestNode"
-        class_name = "".join(
-            word.capitalize() for word in re.split(r"[_\-]", base_name)
-        )
+        if original_class_name:
+            return re.sub(
+                rf"\b{re.escape(original_class_name)}\b", class_name, source_code
+            )
 
-        updated_code = source_code
-
-        # Find and replace patterns in class definitions
         class_pattern = r"^class\s+(\w+)(\s*\([^)]*\))?:"
 
         def replace_class_name(match):
-            original_class_name = match.group(1)
             inheritance = match.group(2) or ""
             return f"class {class_name}{inheritance}:"
 
-        # Multi-line class definition replacement
-        updated_code = re.sub(
-            class_pattern, replace_class_name, updated_code, flags=re.MULTILINE
+        return re.sub(
+            class_pattern, replace_class_name, source_code, flags=re.MULTILINE
         )
-
-        return updated_code
 
     def _update_node_classes(self, original_node_classes, target_filename):
         """Update the class name in node_classes based on the new file name"""
         if not original_node_classes:
             return original_node_classes
 
-        # Create the base class name by removing the extension from the target file name
-        base_name = os.path.splitext(target_filename)[0]
-
-        # Convert filenames to PascalCase class names
-        new_class_name = "".join(
-            word.capitalize() for word in re.split(r"[_\-]", base_name)
-        )
+        new_class_name = self._class_name_from_filename(target_filename)
+        if not new_class_name:
+            return original_node_classes
 
         updated_node_classes = {}
 

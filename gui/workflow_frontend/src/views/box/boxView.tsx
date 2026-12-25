@@ -481,18 +481,31 @@ const SideBoxArea: React.FC<SidebarProps> = ({ nodes, isLoading = false, error, 
     }
 
     setNodeToAction(node);
-    // Set default filename (remove extension and add copy suffix)
-    const baseName = node.file_name.replace(/\.py$/, '');
-    setCopyFileName(`${baseName}_copy`);
+    const baseName = (node.class_name || node.label || node.file_name.replace(/\.py$/, "")).replace(
+      /[^A-Za-z0-9_]/g,
+      ""
+    );
+    setCopyFileName(`${baseName}Copy`);
     onCopyModalOpen();
   };
 
   // Copy execution
   const handleCopyNode = async () => {
-    if (!nodeToAction || !copyFileName.trim()) {
+    const nextName = copyFileName.trim().replace(/\.py$/, "");
+    if (!nodeToAction || !nextName) {
       toast({
         title: "Error",
         description: "File name is required",
+        status: "error",
+        duration: 3000,
+        isClosable: true,
+      });
+      return;
+    }
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(nextName)) {
+      toast({
+        title: "Error",
+        description: "Use a valid Python class name, starting with a letter.",
         status: "error",
         duration: 3000,
         isClosable: true,
@@ -506,7 +519,7 @@ const SideBoxArea: React.FC<SidebarProps> = ({ nodes, isLoading = false, error, 
       const headers = await createAuthHeaders();
       const requestBody = {
         source_filename: nodeToAction.file_name,
-        target_filename: copyFileName.trim()
+        target_filename: copyFileName.trim().replace(/\.py$/, "")
       };
 
       console.log('Copy request details:', {
@@ -737,7 +750,7 @@ const SideBoxArea: React.FC<SidebarProps> = ({ nodes, isLoading = false, error, 
                       />
                     </Tooltip>
                     <Tooltip
-                      label="Sync node files from disk into the database"
+                      label="Scan the shared nodes folders and add new files or update changed ones in the database. Private owner nodes stay private."
                       hasArrow
                       placement="bottom"
                       bg={tooltipBg}
@@ -764,6 +777,13 @@ const SideBoxArea: React.FC<SidebarProps> = ({ nodes, isLoading = false, error, 
                 width="100%"
                 live
               />
+              <Text fontSize="xs" color={subtextColor} mt={2} lineHeight="short">
+                Tags: unreviewed = new or edited, not submitted; in review =
+                owner submitted, a reviewer can approve or reject; reviewed = a
+                reviewer approved the current code; open = visible to other
+                users in the same space. Editing code resets review to
+                unreviewed.
+              </Text>
               <ButtonGroup
                 isAttached
                 size="xs"
@@ -1329,12 +1349,12 @@ const SideBoxArea: React.FC<SidebarProps> = ({ nodes, isLoading = false, error, 
             <ModalCloseButton />
             <ModalBody>
               <Text mb={4}>
-                Copy "{nodeToAction?.label}" as:
+                Copy "{nodeToAction?.label}" as a new private node:
               </Text>
               <Input
                 value={copyFileName}
                 onChange={(e) => setCopyFileName(e.target.value)}
-                placeholder="Enter new file name"
+                placeholder="Enter new class and file name"
                 bg={inputBg}
                 border="1px solid"
                 borderColor={inputBorder}
@@ -1349,7 +1369,9 @@ const SideBoxArea: React.FC<SidebarProps> = ({ nodes, isLoading = false, error, 
                 }}
               />
               <Text fontSize="xs" color={subtextColor} mt={2}>
-                * .py extension will be added automatically
+                Use a valid Python class name, for example NW_PopulationCopy.
+                The .py extension is added automatically. The copy stays private
+                and unreviewed; the original node is not changed.
               </Text>
             </ModalBody>
             <ModalFooter>
