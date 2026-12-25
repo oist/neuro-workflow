@@ -186,6 +186,13 @@ class PythonFileListView(APIView):
             except Exception as e:
                 logger.warning(f"Failed to delete file from filesystem: {e}")
 
+        kernel_path = PythonFileService().node_file_path(python_file)
+        if kernel_path.exists():
+            try:
+                kernel_path.unlink()
+            except OSError as e:
+                logger.warning(f"Failed to delete kernel node file {kernel_path}: {e}")
+
         # logical delete
         python_file.is_active = False
         python_file.save()
@@ -532,75 +539,25 @@ class PythonFileCopyView(APIView):
 
             copied_files = []
             errors = []
+            tenant = get_user_tenant(request.user)
 
             for file_id in file_ids:
                 try:
-                    # Get original file
                     original_file = get_object_or_404(
                         _visible_python_files(request.user), pk=file_id
                     )
-
-                    # Generate copy name
-                    copy_name = self._generate_copy_name(original_file.name)
-
-                    # Generate a unique file_hash
-                    unique_hash = hashlib.sha256(
-                        f"{copy_name}_{uuid.uuid4()}_{original_file.id}".encode()
-                    ).hexdigest()
-
-                    # create new file object
-                    copied_file = PythonFile(
-                        name=copy_name,
-                        description=(
-                            f"Copy of {original_file.description}"
-                            if original_file.description
-                            else f"Copy of {original_file.name}"
-                        ),
-                        category=original_file.category,
-                        file_content=original_file.file_content,
-                        uploaded_by=request.user,
-                        node_classes=(
-                            original_file.node_classes.copy()
-                            if original_file.node_classes
-                            else {}
-                        ),
-                        is_analyzed=original_file.is_analyzed,
-                        analysis_error=original_file.analysis_error,
-                        file_size=original_file.file_size,
-                        file_hash=unique_hash,
-                        tenant=get_user_tenant(request.user),
-                        status=PythonFile.Status.PRIVATE,
-                        review_status=PythonFile.ReviewStatus.UNREVIEWED,
+                    target_filename = self._next_copy_filename(original_file, tenant)
+                    copied_file, error = self._copy_node_file(
+                        request, original_file, target_filename
                     )
-
-                    # Copy file field
-                    if original_file.file:
-                        try:
-                            original_file.file.open()
-                            file_content = original_file.file.read()
-                            original_file.file.close()
-
-                            # Copy the file name with the .py extension
-                            file_copy_name = copy_name
-                            if not file_copy_name.endswith(".py"):
-                                file_copy_name = (
-                                    f"{os.path.splitext(file_copy_name)[0]}.py"
-                                )
-
-                            copied_file.file.save(
-                                file_copy_name, ContentFile(file_content), save=False
-                            )
-                        except Exception as e:
-                            logger.warning(
-                                f"Could not copy file content for {file_id}: {e}"
-                            )
-
-                    copied_file.save()
-                    PythonFileService()._persist_node_file(
-                        copied_file, copied_file.file_content or ""
-                    )
-
-                    # Serializer for the response
+                    if error is not None:
+                        errors.append(
+                            {
+                                "file_id": file_id,
+                                "error": error.data.get("error", "Copy failed"),
+                            }
+                        )
+                        continue
                     serializer = PythonFileSerializer(
                         copied_file, context={"request": request}
                     )
@@ -683,79 +640,19 @@ class PythonFileCopyView(APIView):
                     status=status.HTTP_404_NOT_FOUND,
                 )
 
-            # Add the .py extension to the target filename (if needed)
-            if not target_filename.endswith(".py"):
-                target_filename = f"{target_filename}.py"
-
-            # Check if a file with the same name already exists
-            if PythonFile.objects.filter(name=target_filename, is_active=True).exists():
-                return Response(
-                    {"error": f"Target file '{target_filename}' already exists"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            # Copy the source code and update the class name
-            updated_content = self._update_class_names_in_code(
-                original_file.file_content or "", target_filename
+            copied_file, error = self._copy_node_file(
+                request, original_file, target_filename
             )
+            if error is not None:
+                return error
 
-            # Also updated node_classes (class names changed based on the new filenames)
-            updated_node_classes = self._update_node_classes(
-                original_file.node_classes or {}, target_filename
-            )
-
-            # Generate a unique file_hash
-            unique_hash = hashlib.sha256(
-                f"{target_filename}_{uuid.uuid4()}_{original_file.id}".encode()
-            ).hexdigest()
-
-            # create new file object
-            copied_file = PythonFile(
-                name=target_filename,
-                description=(
-                    f"Copy of {original_file.description}"
-                    if original_file.description
-                    else f"Copy of {original_file.name}"
-                ),
-                category=original_file.category,
-                file_content=updated_content,
-                uploaded_by=request.user,
-                node_classes=updated_node_classes,
-                is_analyzed=original_file.is_analyzed,  # Keep the original file
-                analysis_error=original_file.analysis_error,
-                file_size=(
-                    len(updated_content.encode("utf-8")) if updated_content else 0
-                ),
-                file_hash=unique_hash,
-                tenant=get_user_tenant(request.user),
-                status=PythonFile.Status.PRIVATE,
-                review_status=PythonFile.ReviewStatus.UNREVIEWED,
-            )
-
-            # Create file field
-            if updated_content:
-                try:
-                    copied_file.file.save(
-                        target_filename,
-                        ContentFile(updated_content.encode("utf-8")),
-                        save=False,
-                    )
-                except Exception as e:
-                    logger.warning(f"Could not create file for {target_filename}: {e}")
-
-            copied_file.save()
-            PythonFileService()._persist_node_file(
-                copied_file, copied_file.file_content or ""
-            )
-
-            # Serializer for the response
             serializer = PythonFileSerializer(copied_file, context={"request": request})
 
             return Response(
                 {
                     "copied_file": serializer.data,
                     "source_filename": original_file.name,
-                    "target_filename": target_filename,
+                    "target_filename": copied_file.name,
                 },
                 status=status.HTTP_201_CREATED,
             )
@@ -767,49 +664,162 @@ class PythonFileCopyView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
-    def _update_class_names_in_code(self, source_code, target_filename):
-        """Update class names in source code based on filenames"""
+    def _target_taken(self, original_file, target_filename, tenant):
+        file_service = PythonFileService()
+        target = PythonFile(
+            name=target_filename,
+            category=original_file.category,
+            tenant=tenant,
+        )
+        return (
+            PythonFile.objects.filter(
+                name=target_filename,
+                category=original_file.category,
+                tenant__in=tenant_query_values(tenant),
+                is_active=True,
+            ).exists()
+            or file_service.node_file_path(target).exists()
+        )
+
+    def _next_copy_filename(self, original_file, tenant):
+        stem = os.path.splitext(original_file.name)[0]
+        class_name = self._class_name_from_filename(f"{stem}.py") or "CopiedNode"
+        candidate = f"{class_name}Copy"
+        suffix = 2
+        while self._target_taken(original_file, f"{candidate}.py", tenant):
+            candidate = f"{class_name}Copy{suffix}"
+            suffix += 1
+        return f"{candidate}.py"
+
+    def _copy_node_file(self, request, original_file, target_filename):
+        if not str(target_filename).endswith(".py"):
+            target_filename = f"{target_filename}.py"
+
+        new_class_name = self._class_name_from_filename(target_filename)
+        if not new_class_name:
+            return None, Response(
+                {
+                    "error": (
+                        "Target name must be a valid Python class/file name "
+                        "(letters, digits and _, starting with a letter)."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        tenant = get_user_tenant(request.user)
+        if self._target_taken(original_file, target_filename, tenant):
+            return None, Response(
+                {"error": f"Target file '{target_filename}' already exists"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        file_service = PythonFileService()
+        source_code = file_service.read_current_content(original_file)
+        original_class_names = list((original_file.node_classes or {}).keys())
+        if len(original_class_names) != 1:
+            return None, Response(
+                {
+                    "error": (
+                        "Copy requires the source file to define exactly one node class."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        updated_content = self._update_class_names_in_code(
+            source_code,
+            target_filename,
+            original_class_names[0],
+        )
+        updated_node_classes = self._update_node_classes(
+            original_file.node_classes or {}, target_filename
+        )
+        unique_hash = hashlib.sha256(
+            f"{target_filename}_{uuid.uuid4()}_{original_file.id}".encode()
+        ).hexdigest()
+        copied_file = PythonFile(
+            name=target_filename,
+            description=(
+                f"Copy of {original_file.description}"
+                if original_file.description
+                else f"Copy of {original_file.name}"
+            ),
+            category=original_file.category,
+            file_content=updated_content,
+            uploaded_by=request.user,
+            node_classes=updated_node_classes,
+            is_analyzed=original_file.is_analyzed,
+            analysis_error=original_file.analysis_error,
+            file_size=len(updated_content.encode("utf-8")) if updated_content else 0,
+            file_hash=unique_hash,
+            tenant=tenant,
+            status=PythonFile.Status.PRIVATE,
+            review_status=PythonFile.ReviewStatus.UNREVIEWED,
+        )
+        if updated_content:
+            try:
+                copied_file.file.save(
+                    target_filename,
+                    ContentFile(updated_content.encode("utf-8")),
+                    save=False,
+                )
+            except Exception as e:
+                logger.warning(f"Could not create file for {target_filename}: {e}")
+
+        copied_file.save()
+        file_service._persist_node_file(copied_file, copied_file.file_content or "")
+        file_service._analyze_file(copied_file)
+        return copied_file, None
+
+    def _class_name_from_filename(self, target_filename):
+        """Keep NW_* identifiers; only PascalCase snake/kebab names."""
+        base_name = os.path.splitext(os.path.basename(target_filename))[0]
+        if _CLASS_NAME_RE.match(base_name):
+            return base_name
+        class_name = "".join(
+            word[:1].upper() + word[1:]
+            for word in re.split(r"[_\-]", base_name)
+            if word
+        )
+        if _CLASS_NAME_RE.match(class_name):
+            return class_name
+        return None
+
+    def _update_class_names_in_code(
+        self, source_code, target_filename, original_class_name=None
+    ):
+        """Rename the source node class to the class implied by the new file name."""
         if not source_code:
             return source_code
 
-        # Create the base class name by removing the extension from the target file name
-        base_name = os.path.splitext(target_filename)[0]
+        class_name = self._class_name_from_filename(target_filename)
+        if not class_name:
+            return source_code
 
-        # Convert filenames to PascalCase class names
-        # Example: "my_node.py" -> "MyNode", "test-node.py" -> "TestNode"
-        class_name = "".join(
-            word.capitalize() for word in re.split(r"[_\-]", base_name)
-        )
+        if original_class_name:
+            return re.sub(
+                rf"\b{re.escape(original_class_name)}\b", class_name, source_code
+            )
 
-        updated_code = source_code
-
-        # Find and replace patterns in class definitions
         class_pattern = r"^class\s+(\w+)(\s*\([^)]*\))?:"
 
         def replace_class_name(match):
-            original_class_name = match.group(1)
             inheritance = match.group(2) or ""
             return f"class {class_name}{inheritance}:"
 
-        # Multi-line class definition replacement
-        updated_code = re.sub(
-            class_pattern, replace_class_name, updated_code, flags=re.MULTILINE
+        return re.sub(
+            class_pattern, replace_class_name, source_code, flags=re.MULTILINE
         )
-
-        return updated_code
 
     def _update_node_classes(self, original_node_classes, target_filename):
         """Update the class name in node_classes based on the new file name"""
         if not original_node_classes:
             return original_node_classes
 
-        # Create the base class name by removing the extension from the target file name
-        base_name = os.path.splitext(target_filename)[0]
-
-        # Convert filenames to PascalCase class names
-        new_class_name = "".join(
-            word.capitalize() for word in re.split(r"[_\-]", base_name)
-        )
+        new_class_name = self._class_name_from_filename(target_filename)
+        if not new_class_name:
+            return original_node_classes
 
         updated_node_classes = {}
 
@@ -1748,7 +1758,8 @@ class BulkSyncNodesView(APIView):
     def post(self, request):
         """Scan the nodes folder and add them to the DB all at once"""
         try:
-            nodes_path = Path(settings.MEDIA_ROOT)
+            tenant = get_user_tenant(request.user)
+            nodes_path = nodes_root(tenant)
 
             if not nodes_path.exists():
                 return Response(
@@ -1764,10 +1775,13 @@ class BulkSyncNodesView(APIView):
                 "files": {"added": [], "skipped": [], "errors": []},
             }
 
-            node_categories = get_categories()
-
-            # Scan each category folder
-            valid_categories = [category[0] for category in node_categories]
+            valid_categories = [
+                item
+                for item in os.listdir(nodes_path)
+                if not item.startswith("__") and (nodes_path / item).is_dir()
+            ]
+            if not valid_categories:
+                valid_categories = [category[0] for category in NODE_CATEGORIES]
 
             cat_settings = {}
 
@@ -1801,7 +1815,9 @@ class BulkSyncNodesView(APIView):
                 # Scan .py files
                 for py_file in category_path.glob("*.py"):
                     results["total_scanned"] += 1
-                    result = self._process_file(py_file, category)
+                    result = self._process_file(
+                        py_file, category, tenant, request.user
+                    )
 
                     if result["status"] == "added":
                         results["added"] += 1
@@ -1824,10 +1840,11 @@ class BulkSyncNodesView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
-    def _process_file(self, file_path, category):
+    def _process_file(self, file_path, category, tenant, user):
         """個別ファイルの処理"""
         try:
             filename = file_path.name
+            stem = filename[:-3] if filename.endswith(".py") else filename
 
             # read file contents
             with open(file_path, "r", encoding="utf-8") as f:
@@ -1836,15 +1853,15 @@ class BulkSyncNodesView(APIView):
             # Check for duplicates using file hashes
             file_hash = hashlib.sha256(file_content.encode("utf-8")).hexdigest()
 
-            # Existing file check (active files only, by hash or filename + category)
-            existing_file = PythonFile.objects.filter(
-                (
-                    models.Q(file_hash=file_hash)
-                    | models.Q(name=filename, category=category)
-                )
-                & models.Q(is_active=True)
-                & models.Q(tenant__in=tenant_query_values(TENANT_PROJECT))
+            tenant_files = PythonFile.objects.filter(
+                is_active=True,
+                tenant__in=tenant_query_values(tenant),
+            )
+            existing_file = tenant_files.filter(
+                category=category, name__in=[filename, stem]
             ).first()
+            if existing_file is None:
+                existing_file = tenant_files.filter(file_hash=file_hash).first()
 
             if existing_file:
                 if existing_file.file_hash == file_hash:
@@ -1860,8 +1877,13 @@ class BulkSyncNodesView(APIView):
                 else:
                     # File content changed — update and re-analyze
                     try:
+                        if existing_file.name != filename:
+                            existing_file.name = filename
+                            existing_file.save(update_fields=["name", "updated_at"])
                         file_service = PythonFileService()
                         file_service.update_file_content(existing_file, file_content)
+                        if existing_file.uploaded_by_id:
+                            reset_review_after_edit(existing_file, user)
                         return {
                             "status": "added",
                             "filename": filename,
@@ -1887,7 +1909,7 @@ class BulkSyncNodesView(APIView):
                 file_content=file_content,
                 file_size=file_path.stat().st_size,
                 file_hash=file_hash,
-                tenant=TENANT_PROJECT,
+                tenant=tenant,
                 status=PythonFile.Status.PUBLIC,
                 review_status=PythonFile.ReviewStatus.REVIEWED,
                 # Leave the file field empty (not necessary since file_content is used)
