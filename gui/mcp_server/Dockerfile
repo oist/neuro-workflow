@@ -9,16 +9,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy pyproject.toml so we can install deps
-# COPY pyproject.toml /app/
-
-# Install pip and dependencies listed in pyproject.toml using pip
-# This extracts the dependencies manually because pyproject may be simple
-RUN python -m pip install --upgrade pip setuptools wheel \
-    && pip install --no-cache-dir \
-        "fastmcp>=2.12.4" \
-        "httpx>=0.28.1" \
-        "mcp>=1.16.0"
+# Install the locked dependencies (generated from requirements.in)
+COPY requirements.txt /app/
+RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy application files
 COPY workflow_mcp.py /app/

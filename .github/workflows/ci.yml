@@ -125,5 +125,23 @@ jobs:
       # Tests that need NEST or BMTK skip themselves.
       - run: >-
           pip install -e ".[optimization]" pytest h5py pandas httpx
-          ipython ipykernel ipywidgets claude-agent-sdk==0.2.163
+          ipython ipykernel ipywidgets claude-agent-sdk
+          -c gui/workflow_backend/django-project/neuroworkflow/requirements-kernel.txt
       - run: python -m pytest tests -q -rs
+
+  # Dockerfile.nest compiles NEST and HDF5, so CI does not build it. This only
+  # checks that its two requirement files can be installed together.
+  kernel-requirements:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: gui/workflow_backend/django-project/neuroworkflow
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install --dry-run -r requirements-kernel.txt -r kernel-sim/requirements.txt

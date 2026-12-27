@@ -1,7 +1,8 @@
 FROM jupyterhub/jupyterhub:4.0
 
 # Install DockerSpawner and a production-suitable first-use authenticator
-RUN pip install dockerspawner jupyterhub-firstuseauthenticator
+COPY requirements-hub.txt /tmp/
+RUN pip install --no-cache-dir -r /tmp/requirements-hub.txt
 
 # Create users
 RUN useradd -m user1

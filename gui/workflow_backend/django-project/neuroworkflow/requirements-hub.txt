@@ -1,0 +1,3 @@
+# Added to the JupyterHub image (Dockerfile).
+dockerspawner==14.0.0
+jupyterhub-firstuseauthenticator==1.1.1

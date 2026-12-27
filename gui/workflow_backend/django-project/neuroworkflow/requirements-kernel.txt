@@ -1,0 +1,9 @@
+# Network-facing packages of the Lab image (Dockerfile.nest). Dependabot updates
+# these. The simulators are in kernel-sim/requirements.txt.
+claude-agent-sdk==0.2.163
+httpx==0.28.1
+ipywidgets==8.1.9
+# Keep the major version equal to the Hub image in Dockerfile.
+jupyterhub==6.0.1
+jupyterlab==4.6.4
+notebook==7.6.3

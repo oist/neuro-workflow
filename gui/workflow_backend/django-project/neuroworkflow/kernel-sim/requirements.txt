@@ -1,0 +1,22 @@
+# Simulators and scientific packages of the Lab image (Dockerfile.nest).
+# Pinned so that a rebuild does not change simulation results. Dependabot does
+# not update this directory; change a version only after rerunning the models.
+bmtk==1.2.0
+brian2==2.10.1
+cmaes==0.13.1
+# Rebuilt from source in Dockerfile.nest against the system HDF5.
+h5py==3.16.0
+hdf5storage==0.2.2
+nest-desktop==4.2.0
+nestml==9.0.0
+neuron==9.0.2
+numpy==2.4.6
+optuna==5.0.0
+# BMTK breaks on pandas 3.
+pandas==2.3.3
+siibra==1.0.1a15
+statsmodels==0.15.0
+traitlets==5.14.3
+tvb-framework==2.10.0
+tvb-library==2.10.0
+vneumodpy==0.1.7
