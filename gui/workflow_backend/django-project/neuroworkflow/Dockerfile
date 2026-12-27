@@ -1,4 +1,4 @@
-FROM jupyterhub/jupyterhub:4.0
+FROM jupyterhub/jupyterhub:6.3.0
 
 # Install DockerSpawner and a production-suitable first-use authenticator
 COPY requirements-hub.txt /tmp/
