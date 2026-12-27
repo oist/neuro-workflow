@@ -102,8 +102,8 @@ cd gui/workflow_backend
 poetry run pytest django-project/tests/test_catalog.py -q
 
 cd gui/workflow_frontend
-pnpm test   # or npm test — vitest catalogApi
-pnpm exec tsc -b
+npm test   # vitest catalogApi
+npx tsc -b
 ```
 
 ## Deploy
