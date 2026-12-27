@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only token and no secrets: update PRs run code from new releases.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: gui/workflow_frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: gui/workflow_frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      # Includes the type check (tsc -b).
+      - run: npm run build
+
+  frontend-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -f gui/workflow_frontend/Dockerfile.prod gui/workflow_frontend
+
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 2s
+          --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Fails when poetry.lock does not match pyproject.toml.
+      - run: docker build -t backend gui/workflow_backend
+      # Same mounts as gui/docker-compose.yml. The image has no dev dependencies.
+      - name: Run the tests
+        run: |
+          docker run --rm --network host \
+            -e DB_HOST=127.0.0.1 -e DB_PORT=5432 -e DB_NAME=postgres \
+            -e DB_USER=postgres -e DB_PASSWORD=ci -e DJANGO_SECRET_KEY=ci \
+            -v "$PWD/gui/workflow_backend:/django-app" \
+            -v "$PWD/src/neuroworkflow/nodes:/django-app/django-project/codes/nodes" \
+            -v "$PWD/src:/django-app/src:ro" \
+            -w /django-app backend \
+            bash -c "poetry install --no-root --only dev --no-interaction && python -m pytest django-project/tests -q"
+
+  mcp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t mcp gui/mcp_server
+      # One test also reads the backend chat prompt, so mount all of gui/.
+      - name: Run the tests
+        run: |
+          docker run --rm -v "$PWD/gui:/gui:ro" -e PYTHONDONTWRITEBYTECODE=1 \
+            -w /gui/mcp_server mcp \
+            bash -c "pip install -q pytest && python -m pytest test_workflow_mcp.py test_report_facts.py -q -p no:cacheprovider"
+
+  jupyterhub:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t hub gui/workflow_backend/django-project/neuroworkflow
+      # Starts the Hub with the production authenticator. Does not spawn a Lab.
+      # The config connects to the Hub by its compose service name, jupyterhub.
+      - name: Start the Hub
+        run: |
+          docker run -d --name hub --hostname jupyterhub -p 8000:8000 \
+            -e HOST_PROJECT_PATH=/tmp/project \
+            -e JUPYTERHUB_AUTHENTICATOR=spaces \
+            -e JUPYTERHUB_API_TOKEN=ci-only-not-a-secret \
+            -e JUPYTERHUB_PROJECT_PASSWORD=ci-project \
+            -e JUPYTERHUB_COMMUNITY_PASSWORD=ci-community \
+            hub
+          timeout 60 bash -c 'until curl -fsS http://127.0.0.1:8000/hub/health; do sleep 1; done'
+      - if: failure()
+        run: docker logs hub
+
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # Tests that need NEST or BMTK skip themselves.
+      - run: >-
+          pip install -e ".[optimization]" pytest h5py pandas httpx
+          ipython ipykernel ipywidgets claude-agent-sdk==0.2.163
+      - run: python -m pytest tests -q -rs
