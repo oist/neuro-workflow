@@ -90,11 +90,11 @@ NeuroWorkflow is a Python-based framework for building and executing neural simu
 
 **Tech stack:** React 19, TypeScript, Vite, Chakra UI, React Flow (@xyflow/react), Aspida (API client), Supabase client.
 
-**Entry:** `npm run dev` / `pnpm dev` (Vite), or `dev:docker` for Docker; dev server port **5173**.
+**Entry:** `npm run dev` (Vite), or `dev:docker` for Docker; dev server port **5173**.
 
 **Config:** `gui/workflow_frontend/.env`: `VITE_API_BASE_URL` (e.g. `http://localhost:3000/api`), `VITE_SUPABASE_*`, optional `VITE_DEBUG_API`, `VITE_INTERNAL_SECRET`.
 
-**Run:** From `gui/workflow_frontend`: `pnpm install && pnpm dev`. In Docker: `npm run dev:docker`.
+**Run:** From `gui/workflow_frontend`: `npm ci && npm run dev`. In Docker: `npm run dev:docker`.
 
 ---
 

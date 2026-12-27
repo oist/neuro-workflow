@@ -6,7 +6,7 @@ authors = ["Your Name <your.email@example.com>"]
 
 [tool.poetry.dependencies]
 python = "^3.11.11"
-django = "^5.2.17"
+django = "^5.2.20"
 djangorestframework = "^3.18.2"
 psycopg2-binary = "^2.9.9"
 drf-yasg = "^1.21.7"  # Swagger APIドキュメント自動生成
@@ -21,10 +21,10 @@ numpy = "^2.1"
 websockets = "^13.0"
 
 [tool.poetry.group.dev.dependencies]
-black = "^24.1.0"
+black = "^26.12.0"
 isort = "^5.13.2"
 flake8 = "^7.0.0"
-pytest = "^8.0.0"
+pytest = "^9.2.0"
 pytest-django = "^4.7.0"
 
 [build-system]

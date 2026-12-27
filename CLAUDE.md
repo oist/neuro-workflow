@@ -38,7 +38,7 @@ neuro-workflow/
 - @xyflow/react (React Flow) for node-based UI
 - Chakra UI 2.8 for components
 - Keycloak (OIDC) for auth via `keycloak-js`
-- pnpm for package management
+- npm for package management (`package-lock.json`)
 - Dev server: port 5173
 - Path alias: `@` → `src/`
 - API proxy: `/api` → `http://localhost:3000`
@@ -75,10 +75,10 @@ poetry run python django-project/manage.py runserver 0.0.0.0:3000
 ### Frontend (local)
 ```bash
 cd gui/workflow_frontend
-pnpm install
-pnpm run dev          # local development
-pnpm run dev:docker   # Docker environment
-pnpm run build        # production build
+npm ci
+npm run dev          # local development
+npm run dev:docker   # Docker environment
+npm run build        # production build
 ```
 
 ### Core Library
