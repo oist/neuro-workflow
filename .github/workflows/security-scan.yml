@@ -1,0 +1,29 @@
+name: Security scan
+
+# Compares the pinned dependencies with the OSV database. Results go to the
+# Security tab. See docs/DEPENDENCY_UPDATES.md.
+on:
+  schedule:
+    - cron: "17 22 * * *" # 07:17 in Japan
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  osv:
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@b063649de1d90608953d3544d68935524358a428 # v2.8.1
+    with:
+      scan-args: |-
+        --config=osv-scanner.toml
+        --lockfile=gui/workflow_frontend/package-lock.json
+        --lockfile=gui/workflow_backend/poetry.lock
+        --lockfile=gui/mcp_server/requirements.txt
+        --lockfile=requirements.txt:gui/workflow_backend/django-project/neuroworkflow/requirements-hub.txt
+        --lockfile=requirements.txt:gui/workflow_backend/django-project/neuroworkflow/requirements-kernel.txt
+        --lockfile=gui/workflow_backend/django-project/neuroworkflow/kernel-sim/requirements.txt
