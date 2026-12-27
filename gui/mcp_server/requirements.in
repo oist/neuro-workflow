@@ -1,0 +1,6 @@
+# Direct dependencies of the MCP server. After a change, regenerate
+# requirements.txt with Python 3.13:
+#   pip-compile --generate-hashes --strip-extras requirements.in
+fastmcp>=4.2
+httpx>=0.28.1
+mcp>=2.3
