@@ -150,6 +150,7 @@ Template: `gui/workflow_backend/env.template`
 - Repository: `oist/neuro-workflow`
 - Main branch: `main`
 - PR workflow: feature branches → PR → merge to main
+- Dependency updates (Dependabot, vulnerability scan, production rebuild): `docs/DEPENDENCY_UPDATES.md`
 
 ---
 

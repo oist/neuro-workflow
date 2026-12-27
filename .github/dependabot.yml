@@ -1,0 +1,141 @@
+# How updates are handled: docs/DEPENDENCY_UPDATES.md
+#
+# Security updates ignore the schedule, the cooldown and the update-types rules
+# below. They need "Dependabot security updates" in the repository settings.
+#
+# cooldown skips releases that are only a few days old: compromised packages are
+# usually found and removed within that time.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /gui/workflow_frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    groups:
+      frontend:
+        update-types: [minor, patch]
+      frontend-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /gui/workflow_backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    groups:
+      backend:
+        update-types: [minor, patch]
+      backend-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    ignore:
+      # Stay on the long-term support release.
+      - dependency-name: django
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: pip
+    directory: /gui/mcp_server
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    groups:
+      mcp:
+        update-types: [minor, patch]
+      mcp-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # Packages added to the Hub and Lab images
+  - package-ecosystem: pip
+    directory: /gui/workflow_backend/django-project/neuroworkflow
+    # The simulators stay pinned so that results do not change.
+    exclude-paths: ["kernel-sim/**"]
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    groups:
+      jupyter:
+        update-types: [minor, patch]
+      jupyter-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    ignore:
+      # The Hub image and the Lab image must move together.
+      - dependency-name: jupyterhub
+        update-types: ["version-update:semver-major"]
+
+  # Base images. Tags without a patch version, such as postgres:16, receive
+  # patches when the image is rebuilt or pulled, not through a pull request.
+  - package-ecosystem: docker
+    directories:
+      - /gui/mcp_server
+      - /gui/workflow_backend
+      - /gui/workflow_backend/django-project/neuroworkflow
+      - /gui/workflow_frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    ignore:
+      # 3.11 -> 3.12 counts as minor but can break packages.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: ubuntu
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Odd minor versions of nginx are the mainline branch, not stable.
+      - dependency-name: nginx
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: jupyterhub/jupyterhub
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker-compose
+    directory: /gui
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    ignore:
+      # A new major version cannot read the existing data directory.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
